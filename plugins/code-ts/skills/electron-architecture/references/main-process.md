@@ -100,7 +100,7 @@ Modules take `code-architecture`'s shape (§ Packages, namespaces, barrels):
 - React components and hooks are named exports (`react-architecture` § Files and folders).
 - The type root holds one namespace. Each module adds its types with
   `declare module "@acme/app-desktop"`, in its folder's namespace (`Desktop.Main.Shell.Ipc`), with a
-  class's own types under its name (`Desktop.Main.Shell.Ipc.IpcMainRouter.Deps`).
+  class's own types under its name (`Desktop.Main.Shell.Ipc.IpcMainRouter.ConstructorDeps`).
 
 A program sees a type only when its tsconfig includes the module that declares it: a renderer module
 that names `Desktop.Main.Config.Values` fails with
@@ -586,7 +586,7 @@ export default class AppLifecycle {
   readonly #logger: Desktop.Main.Base.Logger;
   readonly #startedList: Desktop.Main.Base.Startable[] = [];
 
-  constructor(deps: Desktop.Main.Base.AppLifecycle.Deps) {
+  constructor(deps: Desktop.Main.Base.AppLifecycle.ConstructorDeps) {
     this.#startableList = deps.startableList;
     this.#logger = deps.logger;
   }
@@ -625,7 +625,7 @@ declare module "@acme/app-desktop" {
   }
 
   namespace Desktop.Main.Base.AppLifecycle {
-    type Deps = {
+    type ConstructorDeps = {
       readonly startableList: readonly Startable[];
       readonly logger: Logger;
     };
@@ -645,7 +645,7 @@ import type { Desktop } from "#desktop/index.ts";
 export default class ProcessErrorReporter {
   readonly #logger: Desktop.Main.Base.Logger;
 
-  constructor(deps: Desktop.Main.Shell.Lifecycle.ProcessErrorReporter.Deps) {
+  constructor(deps: Desktop.Main.Shell.Lifecycle.ProcessErrorReporter.ConstructorDeps) {
     this.#logger = deps.logger;
   }
 
@@ -668,7 +668,7 @@ export default class ProcessErrorReporter {
 
 declare module "@acme/app-desktop" {
   namespace Desktop.Main.Shell.Lifecycle.ProcessErrorReporter {
-    type Deps = {
+    type ConstructorDeps = {
       readonly logger: Desktop.Main.Base.Logger;
     };
   }
@@ -688,7 +688,7 @@ import type { Desktop } from "#desktop/index.ts";
 export default class ConsoleLogger implements Desktop.Main.Base.Logger {
   readonly #scope: string;
 
-  constructor(options: Desktop.Main.Base.ConsoleLogger.Options = {}) {
+  constructor(options: Desktop.Main.Base.ConsoleLogger.ConstructorOptions = {}) {
     this.#scope = options.scope ?? "main";
   }
 
@@ -730,7 +730,7 @@ declare module "@acme/app-desktop" {
   }
 
   namespace Desktop.Main.Base.ConsoleLogger {
-    type Options = {
+    type ConstructorOptions = {
       readonly scope?: string;
     };
   }
@@ -779,7 +779,7 @@ export default abstract class WindowBase implements Desktop.Main.Shell.Ipc.PushT
   #crashTimeMsList: readonly number[] = [];
   #window: BrowserWindow | null = null;
 
-  constructor(deps: Desktop.Main.Shell.Windows.WindowBase.Deps) {
+  constructor(deps: Desktop.Main.Shell.Windows.WindowBase.ConstructorDeps) {
     this.config = deps.config;
     this.logger = deps.logger;
   }
@@ -921,7 +921,7 @@ declare module "@acme/app-desktop" {
 
   namespace Desktop.Main.Shell.Windows.WindowBase {
     /** What every window needs; a window that needs more extends it. */
-    type Deps = {
+    type ConstructorDeps = {
       readonly config: Desktop.Main.Config.Values;
       readonly logger: Desktop.Main.Base.Logger;
     };
@@ -1082,7 +1082,7 @@ export default class AppSchemeHandler implements Desktop.Main.Base.Startable {
   readonly #updateListener: Desktop.Main.Shell.Scheme.UpdateRequiredListener;
   readonly #logger: Desktop.Main.Base.Logger;
 
-  constructor(deps: Desktop.Main.Shell.Scheme.AppSchemeHandler.Deps) {
+  constructor(deps: Desktop.Main.Shell.Scheme.AppSchemeHandler.ConstructorDeps) {
     this.#config = deps.config;
     this.#versionHeader = deps.versionHeader;
     this.#updateListener = deps.updateListener;
@@ -1192,7 +1192,7 @@ declare module "@acme/app-desktop" {
   }
 
   namespace Desktop.Main.Shell.Scheme.AppSchemeHandler {
-    type Deps = {
+    type ConstructorDeps = {
       readonly config: Desktop.Main.Config.Values;
       readonly versionHeader: string;
       readonly updateListener: UpdateRequiredListener;
@@ -1410,7 +1410,7 @@ export default class IpcMainRouter implements Desktop.Main.Base.Startable {
   readonly #handledChannelSet = new Set<string>();
   readonly #listenedChannelSet = new Set<string>();
 
-  constructor(deps: Desktop.Main.Shell.Ipc.IpcMainRouter.Deps) {
+  constructor(deps: Desktop.Main.Shell.Ipc.IpcMainRouter.ConstructorDeps) {
     this.#appOrigin = deps.appOrigin;
     this.#ipcMain = deps.ipcMain;
     this.#binding = deps.binding;
@@ -1543,7 +1543,7 @@ declare module "@acme/app-desktop" {
   }
 
   namespace Desktop.Main.Shell.Ipc.IpcMainRouter {
-    type Deps = {
+    type ConstructorDeps = {
       readonly appOrigin: string;
       readonly ipcMain: MainPort;
       readonly binding: Binding;
@@ -1561,7 +1561,7 @@ import ipcContract from "#desktop/shared/ipc-contract.ts";
 export default class IpcMainPublisher implements Desktop.Main.Shell.Ipc.Publisher {
   readonly #pushTargetSource: Desktop.Main.Shell.Ipc.PushTargetSource;
 
-  constructor(deps: Desktop.Main.Shell.Ipc.IpcMainPublisher.Deps) {
+  constructor(deps: Desktop.Main.Shell.Ipc.IpcMainPublisher.ConstructorDeps) {
     this.#pushTargetSource = deps.pushTargetSource;
   }
 
@@ -1593,7 +1593,7 @@ declare module "@acme/app-desktop" {
   }
 
   namespace Desktop.Main.Shell.Ipc.IpcMainPublisher {
-    type Deps = {
+    type ConstructorDeps = {
       readonly pushTargetSource: PushTargetSource;
     };
   }
@@ -1621,8 +1621,8 @@ export default class IpcRendererBridge implements Desktop.Shared.WindowBridge {
   readonly #timeoutMs: number;
 
   constructor(
-    deps: Desktop.Preload.IpcRendererBridge.Deps,
-    options: Desktop.Preload.IpcRendererBridge.Options = {}
+    deps: Desktop.Preload.IpcRendererBridge.ConstructorDeps,
+    options: Desktop.Preload.IpcRendererBridge.ConstructorOptions = {}
   ) {
     this.#ipcRenderer = deps.ipcRenderer;
     this.#timeoutMs = options.timeoutMs ?? IPC_INVOKE_TIMEOUT_MS;
@@ -1688,11 +1688,11 @@ declare module "@acme/app-desktop" {
   }
 
   namespace Desktop.Preload.IpcRendererBridge {
-    type Deps = {
+    type ConstructorDeps = {
       readonly ipcRenderer: RendererPort;
     };
 
-    type Options = {
+    type ConstructorOptions = {
       readonly timeoutMs?: number;
     };
   }
@@ -2076,7 +2076,7 @@ export default class AppSessionPolicy implements Desktop.Main.Base.Startable {
   readonly #appOrigin: string;
   readonly #logger: Desktop.Main.Base.Logger;
 
-  constructor(deps: Desktop.Main.Shell.Session.AppSessionPolicy.Deps) {
+  constructor(deps: Desktop.Main.Shell.Session.AppSessionPolicy.ConstructorDeps) {
     this.#appOrigin = deps.appOrigin;
     this.#logger = deps.logger;
   }
@@ -2127,7 +2127,7 @@ export default class AppSessionPolicy implements Desktop.Main.Base.Startable {
 
 declare module "@acme/app-desktop" {
   namespace Desktop.Main.Shell.Session.AppSessionPolicy {
-    type Deps = {
+    type ConstructorDeps = {
       readonly appOrigin: string;
       readonly logger: Desktop.Main.Base.Logger;
     };
@@ -2168,7 +2168,7 @@ export default class OsDeepLinkListener implements Desktop.Main.Base.Startable {
 
   #isStarted = false;
 
-  constructor(deps: Desktop.Main.Shell.DeepLink.OsDeepLinkListener.Deps) {
+  constructor(deps: Desktop.Main.Shell.DeepLink.OsDeepLinkListener.ConstructorDeps) {
     this.#app = deps.app;
     this.#scheme = deps.scheme;
     this.#isPackaged = deps.isPackaged;
@@ -2251,7 +2251,7 @@ declare module "@acme/app-desktop" {
   }
 
   namespace Desktop.Main.Shell.DeepLink.OsDeepLinkListener {
-    type Deps = {
+    type ConstructorDeps = {
       readonly app: App;
       readonly scheme: string;
       readonly isPackaged: boolean;
@@ -2288,7 +2288,7 @@ export default class OsSecretStore implements Desktop.Main.Shell.Secret.SecretSt
   readonly #platform: NodeJS.Platform;
   readonly #logger: Desktop.Main.Base.Logger;
 
-  constructor(deps: Desktop.Main.Shell.Secret.OsSecretStore.Deps) {
+  constructor(deps: Desktop.Main.Shell.Secret.OsSecretStore.ConstructorDeps) {
     this.#filePath = deps.filePath;
     this.#platform = deps.platform;
     this.#logger = deps.logger;
@@ -2354,7 +2354,7 @@ declare module "@acme/app-desktop" {
   }
 
   namespace Desktop.Main.Shell.Secret.OsSecretStore {
-    type Deps = {
+    type ConstructorDeps = {
       readonly filePath: string;
       readonly platform: NodeJS.Platform;
       readonly logger: Desktop.Main.Base.Logger;

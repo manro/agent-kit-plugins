@@ -222,7 +222,7 @@ export default class AppUpdater
 
   #timer: NodeJS.Timeout | null = null;
 
-  constructor(deps: Desktop.Main.Shell.Update.AppUpdater.Deps) {
+  constructor(deps: Desktop.Main.Shell.Update.AppUpdater.ConstructorDeps) {
     this.#config = deps.config;
     this.#publisher = deps.publisher;
     this.#logger = deps.logger;
@@ -323,7 +323,7 @@ export default class AppUpdater
 
 declare module "@acme/app-desktop" {
   namespace Desktop.Main.Shell.Update.AppUpdater {
-    type Deps = {
+    type ConstructorDeps = {
       readonly config: Desktop.Main.Config.Values;
       readonly publisher: Desktop.Main.Shell.Ipc.Publisher;
       readonly logger: Desktop.Main.Base.Logger;

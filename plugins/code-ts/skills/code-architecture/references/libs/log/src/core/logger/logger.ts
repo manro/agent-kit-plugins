@@ -14,7 +14,7 @@ class Logger {
   readonly #scope: string;
   readonly #sink: Log.Sink;
 
-  constructor({ fieldsMap, level, scope, sink }: Log.Logger.Deps) {
+  constructor({ fieldsMap, level, scope, sink }: Log.Logger.ConstructorDeps) {
     this.#fieldsMap = fieldsMap ?? {};
     this.#level = level ?? logLevels.DEFAULT_LEVEL;
     this.#scope = scope ?? "";
@@ -98,7 +98,7 @@ declare module "@manro/lib-log" {
     namespace Logger {
       type INSTANCE = Logger;
 
-      type Deps = {
+      type ConstructorDeps = {
         readonly fieldsMap?: Fields;
         /** Entries below this level are dropped before the sink sees them. Default `info`. */
         readonly level?: Level;

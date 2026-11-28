@@ -13,7 +13,8 @@ entries with a scope and fields to a `Sink`, blanking every field whose key name
 | `logLevels`      | `getIsAtLeast({ level, threshold })`, `DEFAULT_LEVEL`, `LEVELS_LIST` |
 | `valueWalker`    | `walkValue(value, convertNode)`: a deep copy that cuts cycles        |
 
-`Log` holds `Entry`, `Fields`, `Sink`, `Output`, `Level`, `EntryLevel`, and `Logger.Deps`.
+`Log` holds `Entry`, `Fields`, `Sink`, `Output`, `Level`, `EntryLevel`, and
+`Logger.ConstructorDeps`.
 
 ```ts
 import { LOG } from "@manro/lib-log";

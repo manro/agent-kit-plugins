@@ -31,8 +31,8 @@ class StreamSink implements Log.Sink {
   readonly #getNowMs: () => number;
 
   constructor(
-    { format, isColored, stream }: LogServer.StreamSink.Deps,
-    { getNowMs = () => Date.now() }: LogServer.StreamSink.Options = {}
+    { format, isColored, stream }: LogServer.StreamSink.ConstructorDeps,
+    { getNowMs = () => Date.now() }: LogServer.StreamSink.ConstructorOptions = {}
   ) {
     this.#format = format;
     this.#isColored = isColored;
@@ -112,7 +112,7 @@ declare module "@manro/lib-log-server" {
     namespace StreamSink {
       type INSTANCE = StreamSink;
 
-      type Deps = {
+      type ConstructorDeps = {
         readonly format: Format;
         /** Whether `pretty` and `plain` lines carry color; `json` never does. */
         readonly isColored: boolean;
@@ -120,7 +120,7 @@ declare module "@manro/lib-log-server" {
         readonly stream: TextStream;
       };
 
-      type Options = {
+      type ConstructorOptions = {
         /** The clock behind each line's time; tests pin it. */
         readonly getNowMs?: () => number;
       };

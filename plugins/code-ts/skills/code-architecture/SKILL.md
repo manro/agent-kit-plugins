@@ -124,9 +124,9 @@ one can say what a run does or in what order.
   values read out of JSON, it becomes a script package laid out like an app
   ([§ Package anatomy](#package-anatomy)), with suites.
 - **One plan module lists the whole run**: each part and its steps in order, each step one command
-  or one call under a title a person reads (`names in scripts/validate`). That file alone says what
-  the run does; nothing else adds, reorders, or drops a step, and what the plan reads from the
-  checkout (the paths a pattern matches, the release version) reaches it as values.
+  or one call under a title a person reads (`names in scripts/validate-marketplace`). That file
+  alone says what the run does; nothing else adds, reorders, or drops a step, and what the plan
+  reads from the checkout (the paths a pattern matches, the release version) reaches it as values.
 - **One runner runs every step**: it prints the step's title and command before it starts, shows the
   command's own output as it comes, then how the step ended and how long it took. It stops at the
   first failure and ends with each part's time. A step that cannot run here, such as a tool CI

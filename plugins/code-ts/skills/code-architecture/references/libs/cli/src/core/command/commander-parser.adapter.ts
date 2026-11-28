@@ -2,6 +2,9 @@ import { Command, CommanderError, InvalidArgumentError, Option } from "commander
 
 import type { Cli } from "#cli/index.ts";
 
+/** Commander's own `Command`, which `Cli.Command` shadows inside the type root. */
+type CommanderCommand = Command;
+
 export default class CommanderParser {
   readonly #exitCodes: Cli.ExitCodes;
   readonly #program: Command;
@@ -11,15 +14,7 @@ export default class CommanderParser {
   #selection: Cli.CommanderParser.Selection | null = null;
   #io: Cli.Io | null = null;
 
-  constructor({
-    exitCodes,
-    program,
-    openIo
-  }: {
-    exitCodes: Cli.ExitCodes;
-    program: Command;
-    openIo: Cli.CommanderParser.OpenIo;
-  }) {
+  constructor({ exitCodes, program, openIo }: Cli.CommanderParser.ConstructorDeps) {
     this.#exitCodes = exitCodes;
     this.#program = program;
     this.#openIo = openIo;
@@ -229,5 +224,11 @@ declare module "@manro/lib-cli" {
 
     type Selection = { command: Cli.Command; values: Cli.Values };
     type Outcome = ({ status: "command" } & Selection) | { status: "done"; exitCode: number };
+
+    type ConstructorDeps = Readonly<{
+      exitCodes: Cli.ExitCodes;
+      program: CommanderCommand;
+      openIo: Cli.CommanderParser.OpenIo;
+    }>;
   }
 }

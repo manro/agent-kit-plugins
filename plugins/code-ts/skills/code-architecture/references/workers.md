@@ -37,8 +37,8 @@ self.addEventListener("message", (event: MessageEvent<TimerCommand>) => {
 // timer-worker.adapter.ts
 import type { TimerCommand } from "./timer-worker.contract";
 
-type Deps = { createWorker: () => Worker };
-type Options = { intervalMs?: number };
+type ConstructorDeps = { createWorker: () => Worker };
+type ConstructorOptions = { intervalMs?: number };
 type Registration = { readonly listener: () => void };
 
 const DEFAULT_INTERVAL_MS = 1000 / 30;
@@ -51,7 +51,7 @@ export class TimerWorkerAdapter {
 
   #worker: Worker | null = null;
 
-  constructor(deps: Deps, options?: Options) {
+  constructor(deps: ConstructorDeps, options?: ConstructorOptions) {
     this.#createWorker = deps.createWorker;
     this.#intervalMs = options?.intervalMs ?? DEFAULT_INTERVAL_MS;
   }
@@ -104,7 +104,7 @@ wakeup, which a step that works from the clock ignores.
 ```ts
 // cadence-loop.adapter.ts
 type TickSource = { subscribe(listener: () => void): () => void };
-type Deps = { tickSource: TickSource; step: (nowMs: number) => void };
+type ConstructorDeps = { tickSource: TickSource; step: (nowMs: number) => void };
 
 /** Runs `step` on animation frames while the page is visible and on worker ticks while hidden. */
 export class CadenceLoopAdapter {
@@ -116,7 +116,7 @@ export class CadenceLoopAdapter {
   #frameId = 0;
   #unsubscribeTicks: (() => void) | null = null;
 
-  constructor(deps: Deps) {
+  constructor(deps: ConstructorDeps) {
     this.#tickSource = deps.tickSource;
     this.#step = deps.step;
   }
@@ -205,8 +205,8 @@ export type PeaksOutcome =
   | { kind: "cancelled" }
   | { kind: "failed"; reason: string };
 
-type Deps = { createWorker: () => Worker };
-type Options = { timeoutMs?: number };
+type ConstructorDeps = { createWorker: () => Worker };
+type ConstructorOptions = { timeoutMs?: number };
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
@@ -218,7 +218,7 @@ export class PeaksWorkerAdapter {
   #worker: Worker | null = null;
   #settle: ((outcome: PeaksOutcome) => void) | null = null;
 
-  constructor(deps: Deps, options?: Options) {
+  constructor(deps: ConstructorDeps, options?: ConstructorOptions) {
     this.#createWorker = deps.createWorker;
     this.#timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }

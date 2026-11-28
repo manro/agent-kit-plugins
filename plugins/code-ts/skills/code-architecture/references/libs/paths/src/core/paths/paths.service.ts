@@ -24,7 +24,7 @@ class PathsService<N extends Paths.NamedPaths> {
     moduleUrl,
     relativePathsMap,
     rootMarkerName = DEFAULT_ROOT_MARKER_NAME
-  }: Paths.PathsService.Deps<N>) {
+  }: Paths.PathsService.ConstructorDeps<N>) {
     this.#moduleUrl = moduleUrl;
     this.#relativePathsMap = relativePathsMap;
     this.#rootMarkerName = rootMarkerName;
@@ -70,7 +70,7 @@ declare module "@manro/lib-paths" {
     namespace PathsService {
       type INSTANCE<N extends NamedPaths = NamedPaths> = PathsService<N>;
 
-      type Deps<N extends NamedPaths> = {
+      type ConstructorDeps<N extends NamedPaths> = {
         /** The declaring module's `import.meta.url`. */
         readonly moduleUrl: string;
         readonly relativePathsMap: N;

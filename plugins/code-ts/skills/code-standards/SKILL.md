@@ -107,7 +107,11 @@ An abstraction leaks when callers must know how it works to use it. Prevent that
   a `#field` of the same name, so the fields show what the class uses. The logger is never a
   parameter of its own, and never optional: an optional logger is a part that silently logs nothing.
   Two kinds keep their own shape: an error class (`(message, { cause })`) and a holder of one value
-  (`new OfflineCache(maxBytes)`).
+  (`new OfflineCache(maxBytes)`). Their types are named for the constructor, `ConstructorDeps` and
+  `ConstructorOptions`, declared under the class's name in the type root
+  (`Shop.Core.Cart.CartService.ConstructorDeps`) and never written inline, so neither reads as some
+  method's arguments. The checker fails a destructured or inline-typed first parameter whose type is
+  not named `ConstructorDeps`, and such a second one not named `ConstructorOptions`.
 - **Every dependency has one name and one place.** The same thing is injected under the same name in
   every class (`config`, `logger`, a service as its class name), and every deps type, its class's
   fields, and every call site list the names in one order the repository keeps: configuration first,
@@ -282,8 +286,8 @@ says who acts and on what:
 - Lint enforces equality (`eqeqeq`) and, with type information, nullish and optional chaining and
   single-use type parameters; the naming checker enforces collection, index, path, role, unit,
   boolean, verb, and full-word names, shadowing, field groups, public mutable fields, export key
-  order, the `interface` rule, parameter shape, adapter construction, constructor bodies, and
-  repeated literals.
+  order, the `interface` rule, parameter shape, adapter construction, constructor parameter types
+  and bodies, and repeated literals.
 
 ## Layout
 
@@ -615,8 +619,9 @@ class PdfExporter {
 - Notifications are events on the publisher, never `on…` callback parameters.
 - Collaborators injected through constructors and typed as interfaces; a port lists only the members
   its consumer calls.
-- A constructor takes `(deps, options?)`, the logger inside `deps`; each dependency has one name
-  everywhere, in the repository's one order, and a field holding a class is named after it.
+- A constructor takes `(deps, options?)`, typed as the class's `ConstructorDeps` and
+  `ConstructorOptions`, the logger inside `deps`; each dependency has one name everywhere, in the
+  repository's one order, and a field holding a class is named after it.
 - Names are what a person would search for; a recurring thing has one word (`response`).
 - Blank lines separate blocks, declaration groups, and statements on different subjects, and come
   before `return`, conditions, and loops.

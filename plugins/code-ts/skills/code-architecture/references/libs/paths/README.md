@@ -26,5 +26,5 @@ default), found on first use and cached; none throws `PathsRootMissingError`, wh
 and the module. A repository script anchors on `pnpm-workspace.yaml`. Skill entries keep
 `process.cwd()`: they work on the user's repository, not their own.
 
-Used by code-standards (its suites), lint-config-apply, validate, and build-release.
+Used by code-standards (its suites), lint-config-apply, and each of agent-kit's repository scripts.
 Dependency-free; Node only (`node:fs`, `node:url`).

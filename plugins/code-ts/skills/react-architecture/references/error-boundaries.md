@@ -169,7 +169,7 @@ export default class ErrorReporter {
   readonly #messageCountsMap = new Map<string, number>();
   readonly #backlogReportsList: ErrorReport[] = [];
 
-  constructor({ releaseId, readPath }: Web.Core.Errors.ErrorReporter.Deps) {
+  constructor({ releaseId, readPath }: Web.Core.Errors.ErrorReporter.ConstructorDeps) {
     this.#releaseId = releaseId;
     this.#readPath = readPath;
   }
@@ -272,7 +272,7 @@ declare module "@acme/app-web" {
 
   namespace Web.Core.Errors.ErrorReporter {
     type INSTANCE = ErrorReporter;
-    type Deps = Readonly<{ releaseId: string; readPath: () => string }>;
+    type ConstructorDeps = Readonly<{ releaseId: string; readPath: () => string }>;
   }
 }
 ```
@@ -378,7 +378,10 @@ export default class UncaughtErrorListener {
 
   #isListening = false;
 
-  constructor({ errorReporter, eventTarget }: Web.Core.Errors.UncaughtErrorListener.Deps) {
+  constructor({
+    errorReporter,
+    eventTarget
+  }: Web.Core.Errors.UncaughtErrorListener.ConstructorDeps) {
     this.#errorReporter = errorReporter;
     this.#eventTarget = eventTarget;
   }
@@ -416,7 +419,10 @@ declare module "@acme/app-web" {
       ): void;
     };
 
-    type Deps = Readonly<{ errorReporter: ErrorReporter; eventTarget: ErrorEventTarget }>;
+    type ConstructorDeps = Readonly<{
+      errorReporter: ErrorReporter;
+      eventTarget: ErrorEventTarget;
+    }>;
   }
 }
 ```
@@ -476,7 +482,7 @@ export default class HttpClient {
   readonly #errorReporter: ErrorReporter;
   readonly #fetchResponse: typeof fetch;
 
-  constructor({ baseUrl, errorReporter, fetchResponse }: Web.Core.Http.HttpClient.Deps) {
+  constructor({ baseUrl, errorReporter, fetchResponse }: Web.Core.Http.HttpClient.ConstructorDeps) {
     this.#baseUrl = baseUrl;
     this.#errorReporter = errorReporter;
     this.#fetchResponse = fetchResponse;
@@ -521,7 +527,7 @@ export default class HttpClient {
 declare module "@acme/app-web" {
   namespace Web.Core.Http.HttpClient {
     type INSTANCE = HttpClient;
-    type Deps = Readonly<{
+    type ConstructorDeps = Readonly<{
       /** Where the API lives, such as `/api`. */
       baseUrl: string;
       errorReporter: ErrorReporter;
