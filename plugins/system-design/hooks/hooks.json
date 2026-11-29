@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "printf '%s\\n' 'Agent Kit system-design. When designing a system, a service, or a change across services, use this plugin'\\''s skills. Follow the repository'\\''s own architecture docs and constraints.'",
+            "command": "printf '%s\\n' 'Agent Kit system-design. When designing or reviewing how queued or async work scales (workers, autoscaling, task queues, GPU or render jobs, their retries, timeouts, and cleanup), use queue-worker-autoscaling. Follow the repository'\\''s own architecture docs and constraints.'",
             "timeout": 5
           }
         ]
