@@ -2,7 +2,7 @@
 
 Skills for Claude Code, Codex, and Cursor, published as the `agent-kit` plugin marketplace. Each
 plugin serves one kind of repository, so a repository enables only the skills that apply to it. This
-page describes release `v0.36.0`.
+page describes release `v0.37.0`.
 
 | Plugin          | For                                                                | Skills |
 | --------------- | ------------------------------------------------------------------ | -----: |
@@ -43,7 +43,7 @@ separate source repository, so this repository takes no pull requests.
 `code-ts`:
 
 - `code-standards`: classes with private state, names, constructors, layout, composition, typed
-  events and errors; with a naming checker.
+  events and errors; with a checker for names and constructor parameter types.
 - `code-architecture`: package boundaries, layers, composition roots, scripted pipelines, state, and
   validation.
 - `code-unit-tests-architecture`: `node:test` suites that mirror `src/`, typed fakes, temp folders.
@@ -120,7 +120,7 @@ codex plugin add system-design@agent-kit
 
 Cursor imports the plugins installed in Claude Code.
 
-To hold one version, use its tag, such as `v0.36.0`, in place of `release`.
+To hold one version, use its tag, such as `v0.37.0`, in place of `release`.
 
 A repository that enables plugins for everyone who opens it registers the marketplace in its
 `.claude/settings.json` and lists the plugins it needs:
