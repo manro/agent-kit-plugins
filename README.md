@@ -2,7 +2,7 @@
 
 Skills for Claude Code, Codex, and Cursor, published as the `agent-kit` plugin marketplace. Each
 plugin serves one kind of repository, so a repository enables only the skills that apply to it. This
-page describes release `v0.38.0`.
+page describes release `v0.39.0`.
 
 | Plugin          | For                                                                | Skills |
 | --------------- | ------------------------------------------------------------------ | -----: |
@@ -21,9 +21,11 @@ separate source repository, so this repository takes no pull requests.
 
 `dev-workflow`:
 
-- `architect-review`: reviews what a pull request, branch, or plan brings in, or a wider area when
-  asked, and reports only critical issues, blockers first, as what, effect, and a fix tip that needs
-  verification, drawing a blocker's failure beside its proposed fix, ready to post on GitHub.
+- `architect-review`: reviews what a pull request, branch, or plan brings in, the current change
+  when none is named, or a wider area when asked. It checks the systems that depend on the change
+  and seven angles, runs a premortem, and checks its own fixes the same way; it reports only
+  Blockers and Majors, each confirmed or not, with a fix tip that needs verification, drawing a
+  Blocker's failure beside its proposed fix, ready to post on GitHub.
 - `chat-model-suggest`: suggests a model tier and effort for the rest of a chat's work, per phase.
 - `chat-title`: names chats by group and kind, and renames them where the client allows.
 - `code-annotation`: keeps only the code comments that name the bug their absence invites.
@@ -125,7 +127,7 @@ codex plugin add system-design@agent-kit
 
 Cursor imports the plugins installed in Claude Code.
 
-To hold one version, use its tag, such as `v0.38.0`, in place of `release`.
+To hold one version, use its tag, such as `v0.39.0`, in place of `release`.
 
 A repository that enables plugins for everyone who opens it registers the marketplace in its
 `.claude/settings.json` and lists the plugins it needs:
