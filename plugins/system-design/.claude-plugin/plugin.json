@@ -1,6 +1,6 @@
 {
   "name": "system-design",
-  "version": "0.38.0",
+  "version": "0.39.0",
   "description": "System design from proven practice: designing systems, services, and the changes between them, for Claude Code and Codex.",
   "author": {
     "name": "manro"
