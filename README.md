@@ -150,8 +150,8 @@ Start a new session after installing. Skills load on their own when a prompt mat
 by name: `/dev-workflow:commit-message` in Claude Code, `$commit-message` in Codex, and
 `/commit-message` in Cursor.
 
-Each plugin adds a short startup hint on when to use its skills. In Codex, trust the hook in
-`/hooks` to receive it.
+In Claude Code, each plugin adds a short startup hint on when to use its skills. Codex shows no
+hint: it loads the skills from their descriptions and runs them by name.
 
 agent-kit keeps nothing of its own in a repository: skills read what they need from its `AGENTS.md`
 and the conventions the clients share, and ask when neither answers.
