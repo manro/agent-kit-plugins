@@ -1,46 +1,42 @@
 ---
 name: electron-architecture
 description: >-
-  Electron standard for desktop apps: a program per process, main on the code-architecture layers,
-  sandboxed windows on a privileged app scheme, a typed preload bridge, fuses, release channels,
-  signing, notarizing, and updates. Use when writing or reviewing an Electron app or its release.
+  Electron runtime architecture: a program per process, main on the code-architecture layers,
+  sandboxed windows on a privileged app scheme, and a typed preload bridge. Use when writing or
+  reviewing an Electron app's main process, preload, window wiring, or IPC.
 ---
 
 # Electron Architecture
 
 An Electron app follows `code-standards` and `code-architecture`, and its windows follow
 `react-architecture`; this skill adds what Electron decides: which process does what, how a window
-is opened and kept, how a page reaches main, and how the app is packaged, signed, released, and
-updated. [references/main-process.md](references/main-process.md) holds the programs, the main
-process, the preload, the contract, and the windows' common code: typechecked against Electron 45
-and React 19, unit tested, and run under Electron by a smoke test.
-[references/release.md](references/release.md) holds the packaging, the update path, and the release
-workflow with its cloud access: the packaged build and the workflow's version gate were run, while
-signing, notarizing, and publishing need the release identities and were not. Build an app from
-them, and hold an existing one to them.
+is opened and kept, and how a page reaches main. `electron-release` covers how the app is packaged,
+signed, released, and updated. The references below hold the programs, the main process, the
+preload, the contract, and the windows' common code: typechecked against Electron 45 and React 19,
+unit tested, and run under Electron by a smoke test. Build an app from them, and hold an existing
+one to them.
 
 ## When to use
 
 **MUST** apply when writing, changing, reviewing, or planning an Electron app's main process,
-preload, window wiring, IPC, packaging, updater, or release workflow.
+preload, window wiring, or IPC.
 
 ## Scope
 
 - An Electron app's `src/main/`, `src/preload/`, `src/shared/`, and `src/renderer/` layout
-- Its packager config, the `build/` resources, and the workflow that releases it
 
 ## Repository facts
 
-- **Its packager** (electron-builder or Electron Forge) and **its bundler** per program, with their
-  versions, from `package.json`.
+- **Its bundler** and version per program, from `package.json`.
 - **Its platforms and release channels**, the server each channel talks to, and where each channel's
   update feed lives.
-- **Where signing lives**: the secrets of one CI environment per channel. A developer's machine
-  holds no release identity.
 - **Its state and log libraries**, as `react-architecture` § Repository facts reads them. Never add
   one to a repository that has its own.
 
 ## Processes
+
+- When adding a process, changing tsconfigs, or wiring its build, read
+  [electron-programs](references/electron-programs.md).
 
 | Program    | Runs                                 | Holds                                            | Environment      |
 | ---------- | ------------------------------------ | ------------------------------------------------ | ---------------- |
@@ -54,8 +50,8 @@ preload, window wiring, IPC, packaging, updater, or release workflow.
   tsconfig includes the module that declares it, so main's types never reach the preload or a
   window.
 - **Main owns the app's state and does the app's queries.** An app window holds a copy of main's
-  state, asks main through the bus's named requests, and never calls the server (`code-architecture`
-  § State with one owner).
+  state, asks main through the bus's named requests, and never calls the server
+  (`runtime-architecture` § State with one owner).
 - **A window that hosts the product's web app** runs it unchanged: that app fetches its own data
   from the server through the app scheme, which main proxies, and finds the desktop through the
   bridge. It is the one kind of page that calls the server; main's state stays out of it.
@@ -115,6 +111,10 @@ build/                          the packager's resources: entitlements, icons
 
 ## The entry
 
+- When changing main's startup or shutdown, read [main-entry](references/main-entry.md).
+- When editing build facts or saved settings, read
+  [main-configuration](references/main-configuration.md).
+
 - **A packaged app refuses the switches no fuse covers.** `--remote-debugging-port` and
   `--remote-debugging-pipe` let another process script every page, the bridge included, so the entry
   of a packaged app exits when it sees either.
@@ -138,6 +138,11 @@ build/                          the packager's resources: entitlements, icons
 
 ## Windows
 
+- When opening a window or changing its navigation policy, read
+  [browser-windows](references/browser-windows.md).
+- When adding a renderer window or changing its bus or mount, read
+  [renderer-windows](references/renderer-windows.md).
+
 - **One window base opens every window**: `contextIsolation`, `sandbox`, `webSecurity` on, and
   `nodeIntegration` off. A window adds only its spec (page path, frame) and what it does; windows
   are one object keyed by name, and a service holds a role, never a window.
@@ -153,6 +158,8 @@ build/                          the packager's resources: entitlements, icons
   then always reads as visible, so main's window state says when no one is looking.
 
 ## The app scheme
+
+- When changing page URLs, the CSP, or the API proxy, read [app-scheme](references/app-scheme.md).
 
 - **Pages load from a privileged `app://<name>` scheme, never `file://`.** Registered standard and
   secure before ready, it gives the pages a real origin for storage, cookies, and the content
@@ -175,7 +182,9 @@ build/                          the packager's resources: entitlements, icons
 
 ## IPC
 
-`code-architecture` § Contracts between processes holds; Electron spells it so:
+- When adding a message, handler, or preload method, read [ipc](references/ipc.md).
+
+`runtime-architecture` § Contracts between processes holds; Electron spells it so:
 
 - **Channel names live in one module** that only the contract and the preload's bridge import, so
   the preload bundles no schema library.
@@ -193,6 +202,11 @@ build/                          the packager's resources: entitlements, icons
 - **A dropped file's path comes from the preload** (`webUtils.getPathForFile`); `File.path` is gone.
 
 ## The OS's doors
+
+- When changing permissions, downloads, or webview policy, read
+  [session-policy](references/session-policy.md).
+- When changing deep links, sign-in links, secret storage, or opened files, read
+  [os-integration](references/os-integration.md).
 
 - **A secret lives in a file encrypted with `safeStorage`'s async calls**, whose key the OS keeps
   for the app; written to a temporary sibling and renamed, readable by its user only, and written
@@ -221,48 +235,26 @@ build/                          the packager's resources: entitlements, icons
 
 ## Release channels
 
-- **Each channel is an app of its own**: its id, name, link scheme, icons, data folder, and update
-  cache, so a dev build installs beside the released one with its own settings and sign-in.
-- **One channel table** is read by the app and by the packager's config. No name is `dev`, so only a
-  build that says `prod` is the released app.
+When adding a channel or changing its app identity, load
+[`electron-release` § Release channels](../electron-release/SKILL.md#release-channels).
 
 ## Packaging, signing, and updates
 
-[references/release.md](references/release.md) holds each rule with its config and checks.
-
-- **Each program is bundled; no `node_modules` ships.** The package holds the bundles and the
-  manifest in an asar, and its runtime dependencies are dev dependencies the bundler inlines.
-- **The fuses lock the binary**: no `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS`, or `--inspect`; the app
-  loads only from its asar, whose integrity is checked; `file://` gets no extra privileges; cookies
-  are encrypted. A smoke test therefore drives the unpackaged app, and a check tries the packaged
-  one.
-- **macOS builds are signed with the Developer ID**, under the hardened runtime with the JIT
-  entitlement only, notarized with an App Store Connect key, and stapled. A local build is signed ad
-  hoc with the hardened runtime off, and never updates itself.
-- **Updates come from the channel's public feed**: checked at start and every few minutes,
-  downloaded in the background, installed on quit or when the person asks. The feed file is
-  published last and never cached. A server that must break old apps raises its minimum version, and
-  an app below it shows that an update is required.
-- **A release runs by hand, per channel**, as a dry run by default. Checks that can refuse it run on
-  Linux first, and a 403 from the feed passes only on a first release. The macOS build holds the
-  signing secrets and no cloud access; a separate job that installs nothing publishes its artifact
-  with the channel's role, assumed through the CI's OIDC token (`ci-cloud-oidc`), and no job
-  restores a cache.
-- **The signing identity is one for every channel**, so every environment that holds it, dev
-  included, accepts protected branches only: a branch anyone can push must not reach the certificate
-  or the notary key.
+When changing packaging, signing, updates, or publish jobs, load
+[`electron-release` § Packaging, signing, and updates](../electron-release/SKILL.md#packaging-signing-and-updates).
 
 ## Tests
+
+- When editing unit tests or the Electron smoke test, read
+  [electron-tests](references/electron-tests.md).
 
 - **`core/` runs on fakes**, and `shell/`'s policies (the route, the crash budget, the router over a
   fake `ipcMain`, the bridge over a fake `ipcRenderer`) run without Electron
   (`code-unit-tests-architecture`).
 - **A smoke test drives the built app** with Playwright's `_electron`, a throwaway
   `--user-data-dir`, and a stub server: the origin, both policies, the bridge, the proxy, a
-  cancelled quit, the second instance, and the shutdown.
-- **The packaged build is tried too**: its fuses read back, it starts, it refuses
-  `ELECTRON_RUN_AS_NODE`, `--inspect`, and `--remote-debugging-port`, and it ignores the development
-  server variable.
+  cancelled quit, the second instance, and the shutdown. When checking the packaged binary, load
+  [`electron-release` § Tests](../electron-release/SKILL.md#tests).
 
 ## Review checklist
 
@@ -283,9 +275,4 @@ build/                          the packager's resources: entitlements, icons
 - Secrets through `safeStorage`'s async calls, never under `basic_text`; sign-in through the system
   browser; deep links and opened files kept until start; permissions refused by default, and still
   after dispose; no `<webview>`.
-- Channels as separate apps from one table; build facts in the packaged manifest; the release's
-  server over https and not overridable when packaged.
-- No `node_modules` shipped; fuses set; signed, notarized, stapled; local builds ad hoc.
-- Feed last and uncached; release by hand, dry run first, version gate, per-channel environment and
-  OIDC role on a publish job that installs nothing, no cache; every environment holding the signing
-  identity limited to protected branches.
+- An app that ships also passes the `electron-release` review checklist.

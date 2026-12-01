@@ -6,6 +6,23 @@ file holds no mapped fact. Numbers are what those systems use, worth copying onl
 in § Timing relations, and only after checking them against the platform's own limits in
 [proven/](proven/) or [mapped/](mapped/).
 
+## Contents
+
+- [Admission and backpressure](#admission-and-backpressure)
+- [Durable queue](#durable-queue)
+- [Claim or lease](#claim-or-lease)
+- [Capacity signal](#capacity-signal)
+- [Controller](#controller)
+- [Sizing min and max](#sizing-min-and-max)
+- [Actuator](#actuator)
+- [Drain on scale-down](#drain-on-scale-down)
+- [Release and redelivery](#release-and-redelivery)
+- [Reaper and dead letters](#reaper-and-dead-letters)
+- [Observability and alerts](#observability-and-alerts)
+- [Tests](#tests)
+- [Timing relations](#timing-relations)
+- [The loop at a glance](#the-loop-at-a-glance)
+
 ## Admission and backpressure
 
 Refuse at the door what the pool should not take. The systems refuse a second run of the same entity

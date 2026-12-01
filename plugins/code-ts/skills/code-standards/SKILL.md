@@ -365,26 +365,8 @@ A class that announces what happens to it publishes events; it never takes a not
 
 ## GoF patterns
 
-A pattern names a shape the problem already has. Use one when the shape exists today — two backends
-now, a tree now — not in anticipation of one.
-
-| Pattern                 | Use when                                                         | TypeScript shape                                                                       |
-| ----------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Strategy                | One job, several interchangeable algorithms or backends          | `interface Exporter { export(…) }` with one class per backend                          |
-| Factory or registry     | Picking the right Strategy from a key or an input                | `ReadonlyMap<Kind, () => Exporter>` or a static `from(kind)`                           |
-| Builder                 | Assembling a complex output in steps (XML part, query, report)   | Methods add parts and return `this`; `build()` returns the finished value              |
-| Facade                  | Callers need one door into a subsystem of cooperating objects    | Class owning the subsystem; its methods are the only way in                            |
-| Adapter                 | An external tool, CLI, SDK, or OS API must fit your interface    | Class implementing your interface, translating calls, data, and errors                 |
-| Composite               | A tree of parts handled uniformly (shapes, AST, menus)           | `interface Node { render(): Out }` with leaf and container classes                     |
-| Chain of Responsibility | The first handler that accepts an input wins                     | Ordered `Handler[]` with `getIsAccepting(x)` and `handle(x)`; the last is the fallback |
-| Decorator               | Retry, caching, logging, or timing around an existing object     | Class implementing the same interface and holding the wrapped instance                 |
-| Command                 | Operations to queue, log, preview as a dry run, or undo          | `{ readonly description: string; execute(): void }`                                    |
-| State                   | Behaviour switches on a lifecycle state (ticket, upload, socket) | One class per state behind a shared interface; the context holds the current one       |
-| Observer                | Several independent consumers react to one source                | The source extends `EventerBase<Listeners>`, per [§ Events](#events)                   |
-
-Avoid Singleton for anything with state (pass the instance in), Service Locator (it hides
-dependencies), and pattern stacks that outnumber the implementations (a factory building a builder
-for the only strategy).
+Before introducing or changing a design pattern, read
+[`references/patterns-and-example.md`](references/patterns-and-example.md#gof-patterns).
 
 ## Module organisation
 
@@ -422,67 +404,15 @@ for the only strategy).
 
 ## Outcomes and faults
 
-An outside system's ordinary answers are values; only what no caller plans for throws.
-
-- **An expected outcome is a union member.** Not found, denied, signed out, offline, busy: a call to
-  a store, a service, or a tool returns a discriminated union its caller must switch on, and a state
-  the user must act on carries what to tell them:
-
-  ```ts
-  type RecordReadOutcome =
-    | { status: "found"; recordText: string }
-    | { status: "missing" }
-    | { status: "denied" | "failed"; message: string };
-
-  type SignInState =
-    | { status: "signedIn"; accountName: string }
-    | { status: "signedOut"; reason: string; fix: string };
-  ```
-
-  The type checker then fails a caller that forgets a case; a thrown "missing" fails at run time, on
-  the path nobody tried.
-
-- **A fault throws a typed error** ([§ Typed errors](#typed-errors)): a bug, a broken invariant, bad
-  input the entry layer maps to an exit code, an outside answer the code cannot interpret.
-- **The adapter decides which is which, once.** It catches the vendor's error, maps the cases its
-  callers plan for to outcomes (`ENOENT` → `{ status: "missing" }`), and wraps the rest in its typed
-  error with `{ cause }`. Code above it never reads a vendor error code or an HTTP status.
-- **A process boundary never rejects.** A request that crosses into another process or a UI answers
-  `{ isOk: true; data: T } | { isOk: false; code: "refused" | "failed" | "timeout" }`, so the asking
-  side can always tell what happened; the failure's detail stays in the answering side's log.
-- **An error says whether retrying helps.** Its one-line doc comment names what a caller should do —
-  wait for the network, fetch a fresh URL, sign in again, give up — and retry logic decides by the
-  class: a request the other side rejected (HTTP 4xx) is never retried as a passing fault.
-- **No call to the outside can hang.** Every network read and process wait has a timeout
-  (`AbortSignal.timeout(REQUEST_TIMEOUT_MS)`); when it fires, the caller gets its fault or its
-  `timeout` outcome.
+When adding a call to an outside system or another process, or deciding how a caller receives
+outcomes and faults, read
+[`references/outcomes-and-errors.md`](references/outcomes-and-errors.md#outcomes-and-faults).
 
 ## Typed errors
 
-A failure a caller may handle differently is its own class:
-
-```ts
-/** Bad or missing flags: the runner prints the command's usage after the message. */
-class CliUsageError extends Error {
-  override readonly name = "CliUsageError";
-}
-```
-
-- **The name carries its scope**: `<Scope><What>Error`, with the package or concept that throws it
-  first (`CliUsageError`, `ZipEntryMissingError`, `LintArgsError`), never a bare `UsageError` or
-  `ParseError` that two packages would both define.
-- **`override readonly name` repeats the class name** as a literal. `error.name`, the stack header,
-  and the log line then show the class instead of `Error`, and a caller can narrow on the literal
-  where `instanceof` fails: two bundled copies of one lib each define their own class. The checker
-  fails an error class whose name does not end in `Error` or whose `name` field is anything else.
-- **The class holds no logic.** It adds a field initializer at most; the message arrives through
-  `Error`'s constructor, and a wrapped failure keeps its origin as
-  `new XError(message, { cause: error })`.
-- **It lives in the layer that throws it**, in its own `<scope>.error.ts` file, the class name
-  without its `Error` (`cli-usage.error.ts` holds `CliUsageError`, `env.error.ts` holds `EnvError`),
-  default-exported and keyed by the class like any class module.
-- Catch it by its class or its `name` at the entry layer, which maps it to an exit code or a
-  response; code below rethrows what it cannot handle.
+When defining or handling a typed error, read all of
+[`references/outcomes-and-errors.md`](references/outcomes-and-errors.md): its § Outcomes and faults
+says what the error's doc comment tells callers.
 
 ## Packages, namespaces, barrels
 
@@ -529,71 +459,8 @@ exists at all. Where both apply:
 
 ## Example
 
-Strategy for interchangeable renderers, Adapter around the OS scripting host, composition throughout
-— no base class:
-
-```ts
-interface ScriptRunner {
-  run(script: string, argsList: readonly string[]): string;
-}
-
-type PdfPaths = Readonly<{ inputPath: string; outputPath: string }>;
-
-interface PdfRenderer {
-  readonly id: string;
-  readonly isAvailable: boolean;
-  render(paths: PdfPaths): void;
-}
-
-class OfficeAppRenderer implements PdfRenderer {
-  readonly #officeApp: OfficeApp;
-  readonly #scriptRunner: ScriptRunner;
-
-  constructor({
-    officeApp,
-    scriptRunner
-  }: Readonly<{ officeApp: OfficeApp; scriptRunner: ScriptRunner }>) {
-    this.#officeApp = officeApp;
-    this.#scriptRunner = scriptRunner;
-  }
-
-  get id(): string {
-    return this.#officeApp.id;
-  }
-
-  get isAvailable(): boolean {
-    return this.#officeApp.isInstalled;
-  }
-
-  render({ inputPath, outputPath }: PdfPaths): void {
-    const stagedPath = this.#officeApp.stage(inputPath);
-
-    this.#scriptRunner.run(this.#officeApp.exportScript, [stagedPath, outputPath]);
-  }
-}
-
-class PdfExporter {
-  readonly #renderersList: readonly PdfRenderer[];
-
-  constructor({ renderersList }: Readonly<{ renderersList: readonly PdfRenderer[] }>) {
-    this.#renderersList = renderersList;
-  }
-
-  export(paths: PdfPaths, preferredId?: string): string {
-    const renderer = this.#renderersList.find(
-      candidate => candidate.isAvailable && (!preferredId || candidate.id === preferredId)
-    );
-
-    if (!renderer) {
-      throw new PdfRendererMissingError(preferredId);
-    }
-
-    renderer.render(paths);
-
-    return renderer.id;
-  }
-}
-```
+For a worked example of these standards in one class, read
+[`references/patterns-and-example.md`](references/patterns-and-example.md#example).
 
 ## Review checklist
 

@@ -73,6 +73,15 @@ Four passes come before the response, and only what survives the last is reporte
    client runs sub-agents, give each a group of angles with the diff and the dependents, and verify
    every finding one returns before reporting it.
 
+   Another review of the change gives leads, not findings: a code review's results in the chat, such
+   as Claude Code's `code-review` or Codex's `/review` and `codex review`, and the comments people
+   and review bots left on the pull request (`gh pr view <PR URL> --comments`, and
+   `gh api repos/<owner>/<repo>/pulls/<n>/comments` for line comments). Take its most severe
+   findings, whatever its scale calls them, and check each through pass 4 like one of this review's
+   own; one that holds and clears the bar under Scope is reported, its note for agents naming the
+   source and linking the comment when there is one. A lead from an older commit is checked again at
+   the reviewed one. Never start another review to get leads.
+
 3. **Run a premortem.** Picture the change a week after it ships, with an incident traced to it, and
    name the likeliest cause. A cause not yet among the findings goes back through pass 2.
 4. **Challenge every finding and every fix.** Look for the guard, test, or setting that already
@@ -92,9 +101,11 @@ finding keeps its trigger, effect, evidence, and fix. This skill decides what is
 each Blocker its flowchart, and nothing else is drawn unless a step below calls for it. Load
 `visual-explain` for how to draw, never to decide whether.
 
-1. **Verdict**: a heading naming what was reviewed, at which commit for code, and its findings by
-   severity: `PR 42 at abc1234: one blocker, one major`, `Event store plan: one major`. With none,
-   `PR 42 at abc1234: no critical issues` is the whole posted review, and Fine follows in the chat.
+1. **Verdict**: a heading with the findings by severity, `One blocker, one major`, or
+   `No critical issues`, which is then the whole posted review, with Fine following in the chat. It
+   names what was reviewed only where the reader cannot tell, as in a plan review saved to a file:
+   `Event store plan: one major`. On a pull request the page already shows the PR, and the notes for
+   agents keep the commit.
 2. **Map**, only with three or more findings: a Mermaid mindmap as an index of the review, the
    reviewed thing at the root and a branch per severity with a few words per finding. One or two
    findings read faster from the verdict.
@@ -136,7 +147,7 @@ each Blocker its flowchart, and nothing else is drawn unless a step below calls 
 Posted on GitHub, when the user asks:
 
 ````markdown
-## PR 42 at abc1234: one blocker, one major
+## One blocker, one major
 
 ### 1. Blocker, confirmed: checkout now waits on the mail service
 

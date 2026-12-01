@@ -2,9 +2,8 @@
 name: react-architecture
 description: >-
   React standard for desktop renderers and web apps: components that only render, effects in named
-  hooks, state through selectors and named requests, a layout per app kind, a web app's first-load
-  shell and webpack or Vite build, and the repository's libraries. Use when writing or reviewing
-  React code.
+  hooks, state through selectors and named requests, a layout per app kind, routing, error handling,
+  and the repository's libraries. Use when writing or reviewing React code.
 ---
 
 # React Architecture
@@ -15,13 +14,12 @@ repository's own tool fills it. A library is named only where it makes a rule co
 
 ## When to use
 
-**MUST** apply when writing, changing, reviewing, or planning React components, hooks, the folder
-layout of a React app, or a web app's entries and chunks.
+**MUST** apply when writing, changing, reviewing, or planning React components, hooks, or the folder
+layout of a React app.
 
 ## Scope
 
 - `**/*.tsx`, and the `.ts` modules beside them in a React app
-- A web app's entries, page template, and bundler config
 
 ## Repository facts
 
@@ -31,8 +29,6 @@ layout of a React app, or a web app's entries and chunks.
   Follow them. Never add a store, a query library, or a styling system to a repository that has its
   own; when a new app has none yet, ask the user which to use.
 - **Its file naming and its import alias**, from its existing modules.
-- **Its bundler and that bundler's version**, for a web app (webpack, Vite, or another): it spells
-  the rules of [§ First load](#first-load) and [§ Build](#build).
 
 ## App kinds
 
@@ -44,9 +40,9 @@ layout of a React app, or a web app's entries and chunks.
 | First paint | The window shows once its copy holds the snapshot    | A shell paints before the app's code runs              |
 | Layout      | [§ Desktop renderer](#desktop-renderer)              | [§ Web app](#web-app)                                  |
 
-The other sections hold for both kinds, except where a rule names one. A desktop renderer's host
-(the main process, the preload's bridge, the app scheme, packaging, and updates) follows
-`electron-architecture`.
+The other sections hold for both kinds, except where a rule names one. A desktop renderer's main
+process, preload bridge, and app scheme follow `electron-architecture`. Packaging and updates follow
+`electron-release`.
 
 ## Files and folders
 
@@ -107,7 +103,7 @@ src/
     pages/<page>/         <Name>Page.tsx, sections/, hooks/, and the model the page owns
     comp/ui/              building blocks: Button, Field, Dialog
     comp/<feature>/       a component two pages use
-  skeleton/               the first-load shell (§ First load)
+  skeleton/               the first-load shell (`build-architecture` § First load)
   index.ts                the one entry: error reporting, the shell's paint, then
                           app/mount-app.ts behind import(); also the type root
 ```
@@ -174,7 +170,7 @@ src/
 
 - **Components never fetch.** They read state through one typed selector hook
   (`useAppSelector(settingsSelectors.watch)`) and change it through named requests. In a desktop
-  renderer the host process owns the state (`code-architecture` § State with one owner): a window
+  renderer the host process owns the state (`runtime-architecture` § State with one owner): a window
   never dispatches to its copy or writes it. In a web app the models live in the same process: they
   do the fetching, components read them through the selector hook and call them through hooks, and a
   view whose data has not arrived shows its fallback ([§ Mounting](#mounting)).
@@ -188,7 +184,7 @@ src/
   when the page mounts and disposed when it unmounts, one instance per mount, so two pages open at
   once never share it. State that outlives a page (the session, uploads in flight) sits in a
   long-lived model in its concept. Disposing a model drops its state and subscriptions; the requests
-  and resources it started are stopped by their owner (`code-architecture` § Cancellable work).
+  and resources it started are stopped by their owner (`runtime-architecture` § Cancellable work).
 - **Services publish, models translate.** A service owns what no render should touch (a recorder, a
   socket, the network status, a media engine): a framework-free class that publishes typed events
   (`code-standards` § Events). A long-lived model subscribes once, where the app wires it, and turns
@@ -209,9 +205,16 @@ src/
 ## Routing and overlays
 
 For a web app; a desktop window with routes of its own follows them too, with its router mechanics
-in `common/`. [references/web-router.md](references/web-router.md) is the full router, every module
-typechecked over React Router 7 and `history` 5 with any state library: build a new router from it,
-and hold an existing one to it.
+in `common/`. The router example in the files below is typechecked over React Router 7 and `history`
+5 with any state library: build a new router from it, and hold an existing one to it.
+
+- When adding or editing routes or the codec, read [router-routes](references/router-routes.md).
+- When changing the history, access guard, startup order, or store copy, read
+  [router-history](references/router-history.md).
+- When changing route hooks, links, query state, or leave blockers, read
+  [router-react](references/router-react.md).
+- When adding a lazy page, layout, or router error, read [router-pages](references/router-pages.md).
+- When editing route tests or reviewing the router, read [router-tests](references/router-tests.md).
 
 - **Routes are declared once.** One list in `config/` holds each route's path pattern and the query
   keys it accepts, grouped into zones by the access they need. Links, navigation, params, and query
@@ -240,7 +243,9 @@ and hold an existing one to it.
   layout reads the owner id on every route under the zone's prefix.
 - **Page state someone would share lives in the query**: the tab, filters, the open dialog, the
   selected item. Changing it replaces the location, so Back leaves the page instead of undoing each
-  change; unsaved work stops navigation through one blocker hook.
+  change; a step Back should undo, such as opening an item to read, pushes
+  ([router-react](references/router-react.md#10-page-state-in-the-query)). Unsaved work stops
+  navigation through one blocker hook.
 - **A layout route keeps its frame.** The layout renders around an `<Outlet />` with the Suspense
   boundary inside it, so only the content waits for a page's chunk. The route table renders a zone
   the person cannot enter as the refusal page, so a guard mistake never shows the page.
@@ -251,15 +256,25 @@ and hold an existing one to it.
 ## Errors
 
 For both app kinds; a desktop renderer's reports go to its host process through its client, and it
-has no chunks to reload. [references/error-boundaries.md](references/error-boundaries.md) is the
-full path, every module typechecked over React 19 and covered by its suites: build an app's error
-handling from it, and hold an existing one to it.
+has no chunks to reload. The error-handling example in the files below is typechecked over React 19
+and covered by its suites: build an app's error handling from it, and hold an existing one to it.
 
-- **Every error reaches one reporter, once.** The React root reports what React sees
-  (`onCaughtError`, `onUncaughtError`, `onRecoverableError`); one window listener reports what it
-  never sees (`error` from handlers and timers, `unhandledrejection`); the API client every request
-  goes through reports a 5xx and a network failure while online; a hook that shows a failure itself
-  reports it through the reporter's context. The reporter drops an error already sent, a
+- When changing what gets reported, the tracker, or global listeners, read
+  [error-reporting](references/error-reporting.md).
+- When handling a failed request or a failure outside render, read
+  [request-errors](references/request-errors.md).
+- When editing boundaries or fallbacks, read [error-fallbacks](references/error-fallbacks.md).
+- When changing or wiring error startup, read [error-startup](references/error-startup.md).
+- When testing reporters, hooks, boundaries, or fallbacks, read
+  [error-tests](references/error-tests.md).
+
+- **Every error reaches one reporter, once.** The React 19 root reports what React sees
+  (`onCaughtError`, `onUncaughtError`, `onRecoverableError`); React 18's root takes only
+  `onRecoverableError`, so its boundaries report from `componentDidCatch`
+  ([error-startup](references/error-startup.md#react-18-reporting)); one window listener reports
+  what it never sees (`error` from handlers and timers, `unhandledrejection`); the API client every
+  request goes through reports a 5xx and a network failure while online; a hook that shows a failure
+  itself reports it through the reporter's context. The reporter drops an error already sent, a
   cancellation, and known noise, caps a repeating message, and starts first in the app's one entry.
   The error tracker attaches once the first view is idle, with its own global handlers off, and
   receives what it missed.
@@ -267,8 +282,9 @@ handling from it, and hold an existing one to it.
   page's sits in its layout around the Suspense boundary, keyed by the location, so the navigation
   stays and moving on clears it. A part that fails on its own (a player, an editor, a chart) gets
   one keyed by its input. Small parts get none.
-- **A boundary only renders its fallback**, and the root reports what it caught, so none reports
-  twice or forgets to. It is the app's one class component, since React catches only in a class.
+- **A boundary only renders its fallback**, and the React 19 root reports what it caught, so none
+  reports twice or forgets to; on React 18 the boundary reports it from `componentDidCatch`. It is
+  the app's one class component, since React catches only in a class.
 - **A fallback uses nothing that may have failed** (no store, router, or request) and says what the
   person can do: reconnect when offline, reload when a deploy replaced a chunk or a newer release is
   out, and otherwise try again, which mounts the part anew with a fresh model. A failed lazy import
@@ -286,126 +302,11 @@ handling from it, and hold an existing one to it.
 - **Scripts from another origin load with CORS** (`crossorigin`), or their errors reach the page as
   `Script error.`, with no message or stack.
 
-## First load
+## First load and build
 
-A web app downloads before it runs, so its first paint must not wait for its code. It loads in
-stages: the bootstrap entry, host setup when a host embeds it, the app entry, the mount, and the
-first ready view. [references/web-build.md](references/web-build.md) spells each rule here and in
-[§ Build](#build) for webpack and for Vite.
-
-- **A shell paints before the app's code runs**, and the app hides it when its first view is ready
-  or has failed for good. A shell that fits every route is static HTML and CSS in the page template.
-  A shell that varies by route, and whose pieces the app reuses as loading fallbacks, is an entry of
-  its own on a small React-compatible renderer (Preact).
-- **The shell entry stays small.** It imports only dependency-free leaves: never the app, a model, a
-  service, an SDK, or a CSS-in-JS runtime, and nothing that reads host state when it loads. Its JSX
-  targets the shell's renderer, and the app shares its modules instead of bundling a second copy;
-  the emitted graph shows it.
-- **The page paints the shell before the app evaluates.** The template holds the shell's element and
-  CSS. A dynamic import orders evaluation but does not promise a paint, so a script shell lets the
-  browser paint before the bootstrap goes on, and a cold and a cached load both show the shell.
-- **The shell picks its layout from the URL**, before any router exists, through one route-to-shell
-  map that the app's fallbacks use too.
-- **The app reuses the shell's pieces** as its Suspense fallbacks, through one bridge hook that
-  renders them into a ref and unmounts them on cleanup. With the same CSS, the shell, the fallback,
-  and the page line up without a jump.
-- **The bootstrap entry imports the app after host setup** (`await import("./app/mount-app")`),
-  since a module that reads host state when it loads must load after the host is set up.
-- **Code arrives with its page.** Each page loads behind `import()`, and so does a heavy library
-  (charts, drag and drop, QR codes), through a hook (`useLazyQrCode`). Code that only lazy pages use
-  is shared among them, never copied into each and never pulled into the first load; the emitted
-  initial and lazy files show where it landed. A hand-made chunk group answers a measurement, never
-  a habit, and the emitted files are checked again after it.
-- **Nothing drags a heavy library into the first load.** A page's state (its reducers, effects, or
-  models) registers when the page mounts, never in the global store at startup, where it imports
-  everything the page imports. A component the first views share loads a library only for the case
-  that needs it, after checking what the browser does natively (HLS plays natively in Safari).
-  Analytics, session replay, and chat widgets load once the first view is idle. A workspace package
-  bundled from its `dist/` counts like any library, though no `node_modules` rule catches it.
-- **Code one role uses never ships to everyone.** Admin tools and a role's API entry load behind
-  `import()` inside the role's lazy pages; a package exposes its role-only part as an entry of its
-  own, so its main entry never brings it, and the emitted initial files hold none of it.
-- **A chunk that fails to load after a deploy reloads the page once** per tab session, under a
-  session flag, so an outage does not loop; offline, or after that reload, the error reaches the
-  page's boundary, and any other load error surfaces.
-- **An open page learns of a new release.** The build writes one release id into the bundle and,
-  from the same value, into `release.json` beside the HTML, revalidated like it. A framework-free
-  watcher, started once at bootstrap with its network, page, and timers behind ports, checks the
-  file on an interval and whenever the page comes back into view, and announces a newer release
-  once. A hidden page then reloads by itself when nothing would be lost (no active leave blocker, no
-  upload in flight); a visible one offers the person a refresh.
-- **Each build is measured** against the budget the repository names, on what the page loads: the
-  assets the shell's paint needs, and those the first ready view needs, each counted once and
-  compressed. A build over the budget fails, and a trace of a cold and a cached load of the main
-  routes shows when each one paints.
-
-## Build
-
-For a web app; a desktop renderer loads from disk and skips caching, compression, and the deploy
-rules.
-
-- **Each runtime builds its own graph.** Browser, worker, and server code are separate graphs. A
-  worker is created from `new URL("./<name>.worker.ts", import.meta.url)`, so it gets a hashed URL
-  the bundler resolves; what goes in one is `code-architecture` § Work off the main thread. Only
-  browser assets are published: the server bundle and source maps never sit in the served folder.
-- **Asset names carry their content hash; the HTML is revalidated.** Every emitted script,
-  stylesheet, and media file is named by its content hash, and a public one is cached for good
-  (`immutable`); the HTML that names them is revalidated on each visit. A deploy publishes the
-  assets before the HTML and keeps earlier releases' assets, across several deploys, while open
-  pages may still ask for them, under one prefix shared by every release: a prefix per release gives
-  every file a new URL and makes returning visitors download unchanged chunks again. Each emitted
-  file sits in its kind's folder (`scripts/`, `styles/`, `images/`, `fonts/`, `media/`, `wasm/`),
-  asset rules match by type rather than by folder, so a dependency's fonts emit too, and no asset is
-  inlined as a data URL.
-- **Public files keep stable names at the site root.** The favicon set (`favicon.ico`, an SVG icon,
-  `apple-touch-icon.png`, the manifest's icons) and the web manifest live in `public/`, are copied
-  as they are, linked by the page, and get a short cache, since a deploy may replace one under its
-  name. One tool owns each file.
-- **One build serves every deployment**: its constants and runtime settings follow
-  `code-architecture` § Inputs and expensive steps, and every deployment serves its assets under the
-  base path the build was made for, or the build uses relative asset URLs.
-- **CSS ships with the UI that uses it**: extracted, hashed, split by chunk, and loaded with its
-  view. Unused styles stay out by being imported only where used; a scan that deletes selectors it
-  cannot see in the source deletes the ones code builds at run time.
-- **What ships is what is used.** Production output is minified. Icons, locales, and illustrations
-  are imported by literal path or a narrow glob, so the build holds only what code names, and a
-  module imports what it uses: no global the bundler injects. Images come in the sizes their slots
-  show.
-- **An SVG is a file unless it must be a component.** A plain import is a URL for `<img>`, cached
-  and never parsed as script; `?react` makes a component, cleaned by SVGO with its `viewBox` kept,
-  for a small icon that takes `currentColor` or a title. An icon is never lazy on its own: a few
-  kilobytes are not worth a request and a blank Suspense moment, so an icon set chosen by data loads
-  as one module.
-- **Chunks split by default, plus one framework chunk.** React, React DOM, and the scheduler share a
-  chunk that outlives app deploys; everything else follows the bundler's own sharing. No catch-all
-  vendor chunk, no `enforce` beside size settings, and deterministic production ids.
-- **Compression is done once and negotiated.** Text assets above about a kilobyte are precompressed
-  at build time, brotli at quality 11 and gzip at level 9, each kept only when it saves a fifth, and
-  served by the request's `Accept-Encoding`. An object store negotiates nothing: its variants reach
-  a browser only when the edge picks them, or else the CDN compresses within its size limits. A
-  blanket `Cache-Control` set before the static files overrides their long cache.
-- **Source maps stay private.** Production maps are emitted without a link in the served files,
-  uploaded to the error tracker under the release, and left out of what is published; a build
-  without maps leaves production errors unreadable. Development maps favour rebuild speed
-  (`eval-cheap-module-source-map`), and the `'unsafe-eval'` they need stays in the development
-  Content Security Policy. The server bundle keeps its map and runs with `--enable-source-maps`.
-- **The bundler only strips types.** An app transpiles with swc or the bundler's own transpiler and
-  emits no declarations; its targets come from the browserslist, never a fixed older target that
-  rewrites `async` and `await` in every module. Type checking runs as its own step (`tsc --noEmit`,
-  or a checker beside the dev server) and gates the release, so a dev rebuild never waits for it.
-- **A library's own runtime files keep their names.** A URL the app hands a library (its Wasm core)
-  is a `?url` import, emitted under a hashed name; files the library loads by its own relative names
-  (a worker and its siblings) ship side by side in `vendor/<package>@<version>/`, cached for good,
-  and the minifier leaves them as the library built them. WebAssembly needs `'wasm-unsafe-eval'` in
-  the Content Security Policy, never `'unsafe-eval'`.
-- **A build config reads as layers.** Its paths come first, each named once as `p<What>` (`pRoot`,
-  `pSrc`, `pDist`) from the config's own folder through one `createPackagePaths`; rules and plugins
-  are factories scoped once (`{ includePathsList }`) and made per mode (`{ isDev }`); a common
-  config holds what targets share, each target is `merge(common, { what differs })`, and a variant
-  merges the target it extends. The file exports every target as an array of named configs that
-  scripts pick by name, the dev server merges the development target in a file of its own, and the
-  config files are TypeScript with a tsconfig of their own. Vite says the same with `mergeConfig`
-  per `--mode`.
+A web app's first load, build, and deploy, and a desktop renderer's bundler config, follow
+`build-architecture`, whose example is a React app: its shell, pages behind `import()`, the release
+watcher, server rendering and hydration, and the webpack and Vite configs.
 
 ## Mounting
 
@@ -446,25 +347,15 @@ Logic leaves components for hooks, models, and helpers, which suites test per
 - Web app: imports point down, no concept imports `app/`, only `app/` imports the core aggregate,
   and services start at bootstrap.
 - Web app: each model lives as long as its state; Suspense boundaries sit below per-mount models.
-- Web app router, per [references/web-router.md](references/web-router.md): one route list in
-  `config/`; payloads above the router; one history the guard gates; a guard in `app/router/` that
-  only decides; the store copies the route and never navigates; shared page state in the query.
-- Errors, per [references/error-boundaries.md](references/error-boundaries.md): one reporter started
-  first in the one entry, the root's error options, one window listener, and an API client that
-  reports; boundaries at the app, page, and widget layers that only render fallbacks; fallbacks by
-  kind, the newer release included, that use nothing that failed; failures outside render handed
+- Web app router, per [§ Routing and overlays](#routing-and-overlays): one route list in `config/`;
+  payloads above the router; one history the guard gates; a guard in `app/router/` that only
+  decides; the store copies the route and never navigates; shared page state in the query.
+- Errors, per [§ Errors](#errors): one reporter started first in the one entry, the root's error
+  options (on React 18, the boundaries' `componentDidCatch`), one window listener, and an API client
+  that reports; boundaries at the app, page, and widget layers that only render fallbacks; fallbacks
+  by kind, the newer release included, that use nothing that failed; failures outside render handed
   over through state, or shown and reported where they happened.
-- Web app: a shell paints before the app's code; the shell entry imports only leaves; pages and
-  heavy libraries load behind `import()`, with no page state registered at startup and no role-only
-  code in the first load; the first load is measured, and a build over budget fails; an open page
-  learns of a new release from `release.json`.
-- Web app build config: `p<What>` paths named first, rule factories scoped once and made per mode,
-  `merge()` layers per target, an exported array of named configs, assets in folders by kind, a
-  public favicon set, and source maps per target.
-- Web app build: one graph per runtime, hashed assets under revalidated HTML, build facts only in
-  constants, CSS per view, private source maps, swc with browserslist targets and a separate type
-  check, SVGs as files unless small icons, default chunks plus a framework chunk, and brotli and
-  gzip served by negotiation.
+- A web app's first load and build pass the `build-architecture` review checklist.
 - Styling uses the repository's system; repeated styles are `ui/` components; theme values are named
   for their role.
 - Every React root mounts through the one function; every control has a label.

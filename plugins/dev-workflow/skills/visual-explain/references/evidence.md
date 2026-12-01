@@ -3,6 +3,13 @@
 The studies and guides behind `visual-explain`'s rules, for people who maintain or question them.
 Each line names the finding; follow the link for the method.
 
+## Contents
+
+- [Words](#words)
+- [When to draw](#when-to-draw)
+- [Diagrams](#diagrams)
+- [Charts](#charts)
+
 ## Words
 
 - **Answer first.** Readers stop at any point, so the conclusion leads:

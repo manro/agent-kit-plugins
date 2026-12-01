@@ -3,10 +3,15 @@
 How the rules of `SKILL.md` § Work off the main thread look in browser code. A Node `worker_threads`
 worker has the same shape: `parentPort` in place of `self`, `error` and `exit` events on the owner's
 side, and a `terminate()` that finishes later. How a bundler builds a worker file is the bundler's
-part (`react-architecture` references/web-build.md § Workers).
+part (`build-architecture` [§ Workers](../../build-architecture/references/web-workers.md#workers)).
 
 Worker files typecheck in a project of their own with the `WebWorker` lib, since the DOM lib types
 `self` as a window. The messages below travel on a worker's own channel, so they are typed only.
+
+## Contents
+
+- [A timer worker for hidden-tab loops](#a-timer-worker-for-hidden-tab-loops)
+- [A compute worker](#a-compute-worker)
 
 ## A timer worker for hidden-tab loops
 

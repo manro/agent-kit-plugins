@@ -9,6 +9,15 @@ The platform-neutral rules are in [the skill](../../SKILL.md) and
 Deadline Cloud) is in [proven/aws.md](../proven/aws.md). This page maps the rest of the loop onto
 native AWS mechanisms. All features below are GA on the pages read; none is marked preview.
 
+## Contents
+
+- [Replacing the controller](#replacing-the-controller)
+- [Per layer](#per-layer)
+- [Native fixes for lesson rules](#native-fixes-for-lesson-rules)
+- [Where AWS differs from the proven numbers](#where-aws-differs-from-the-proven-numbers)
+- [Not confirmed on an official page](#not-confirmed-on-an-official-page)
+- [Sources](#sources)
+
 ## Replacing the controller
 
 **ECS target tracking on backlog per task, plus task scale-in protection.** Fits containers with one

@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "printf '%s\\n' 'Agent Kit code-ts. For TypeScript package boundaries use code-architecture; for TS edits use code-standards and the project lint command through code-linter; for tests use code-unit-tests-architecture; React and Electron apps add react-architecture and electron-architecture. Follow the project layout and toolchain.'",
+            "command": "printf '%s\\n' 'Agent Kit code-ts. For TypeScript package boundaries use code-architecture; for IPC, workers, shared or saved state, and cancellable work use runtime-architecture; for TS edits use code-standards and the project lint command through code-linter; for tests use code-unit-tests-architecture; React apps use react-architecture; browser, server, and universal builds, bundler configs, server rendering, first loads, and deploys use build-architecture; Electron runtime uses electron-architecture, and packaging, signing, updates, and release workflows use electron-release. Follow the project layout and toolchain.'",
             "timeout": 5
           }
         ]

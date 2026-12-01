@@ -11,10 +11,9 @@ description: >-
 
 A workflow is code that runs with the repository's secrets and its cloud access, so it is held to
 the same review as the code it ships, and its own mistakes are the ones that leak. These rules come
-from workflows in production use; [references/workflows.md](references/workflows.md) holds a check
-workflow and a release by hand, checked as stated there. A workflow that reaches a cloud follows
-`ci-cloud-oidc` for its access, and a step that writes to a live system follows `code-ops-commands`
-where the repository has it.
+from workflows in production use; its references hold a check workflow and a release by hand,
+checked as stated there. A workflow that reaches a cloud follows `ci-cloud-oidc` for its access, and
+a step that writes to a live system follows `code-ops-commands` where the repository has it.
 
 ## When to use
 
@@ -30,6 +29,9 @@ composite action under `.github/`.
 - **What each workflow publishes or deploys, and where**: a bucket, a store, a registry.
 
 ## Triggers
+
+- When changing the checks that run on a push or pull request, read
+  [check-workflow](references/check-workflow.md).
 
 - **Checks run on `pull_request` and on pushes to the default branch.** A required check on the
   default branch's rule keeps a failing change out.
@@ -58,7 +60,8 @@ composite action under `.github/`.
 - **Every action is pinned to a full commit SHA, the tag in a comment**
   (`actions/checkout@3d3c42e… # v7.0.1`), since a tag can move. First-party actions too.
 - **Dependabot keeps the pins current** (`package-ecosystem: github-actions`): it moves the SHA and
-  the comment together, in a pull request the checks run on.
+  the comment together, in a pull request the checks run on. When changing pin updates, read
+  [workflow-maintenance](references/workflow-maintenance.md#4-pinned-actions-kept-current).
 - **An action that holds a credential** (cloud sign-in, publishing) is pinned before any other, and
   reviewed when it moves.
 
@@ -142,6 +145,9 @@ the checks run several times that.
 
 ## Releases
 
+- When adding or editing a manual release, its version gate, or publish script, read
+  [release-workflow](references/release-workflow.md).
+
 - **A version gate reads what the target has published** and refuses the same or an older version. A
   404 is nothing published. A 403 is nothing published only on a first release the run is told of (a
   `first_release` input): a bucket that may not be listed answers 403 for a missing manifest, but so
@@ -155,6 +161,9 @@ the checks run several times that.
 - **A release says what it did**: a `::notice::` with the target and version, and the step summary.
 
 ## Testing a workflow
+
+- When changing the action updater or workflow linting, read
+  [workflow-maintenance](references/workflow-maintenance.md).
 
 - **actionlint** checks expressions, contexts, and runner labels, and **ShellCheck** each `run:`
   block. Use a current actionlint: an older build flags the `vars` context and new runner labels.

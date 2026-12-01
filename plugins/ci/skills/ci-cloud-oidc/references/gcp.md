@@ -1,8 +1,9 @@
 # Google Cloud: direct workload identity federation
 
-The Google Cloud side of the release workflow of `ci-github-actions` (references/workflows.md § 2),
-published to Cloud Storage: a pool and a GitHub provider, and each target environment's own
-principal granted its folder, with no service account and no key. What was checked:
+The Google Cloud side of the release workflow of `ci-github-actions`
+([§ 2](../../ci-github-actions/references/release-workflow.md#2-a-release-by-hand)), published to
+Cloud Storage: a pool and a GitHub provider, and each target environment's own principal granted its
+folder, with no service account and no key. What was checked:
 
 - The setup script passes ShellCheck 0.11 and `bash -n`, and every `gcloud` command and flag it uses
   was found in the installed `gcloud`'s help.
@@ -14,6 +15,10 @@ principal granted its folder, with no service account and no key. What was check
   `app/dev/assets/app.js`, then `app/dev/release.json`.
 - Nothing was run against a Google Cloud project: the IAM side rests on Cloud Storage's
   documentation, that a list is checked on the bucket.
+
+## Contents
+
+- [Porting](#porting)
 
 ```bash
 #!/usr/bin/env bash

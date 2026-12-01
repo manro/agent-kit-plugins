@@ -1,6 +1,6 @@
 {
   "name": "code-ts",
-  "version": "0.39.0",
+  "version": "0.40.0",
   "description": "TypeScript standards, architecture, tests, ops commands, and lint configs for Claude Code and Codex.",
   "author": {
     "name": "manro"

@@ -1,5 +1,16 @@
 # Workflows: the checks and a release by hand
 
+Details for [GitHub Actions](../SKILL.md).
+
+Example order. [Checks](check-workflow.md), [Manual release](release-workflow.md),
+[Maintenance](workflow-maintenance.md).
+
+## Contents
+
+- [2. A release by hand](#2-a-release-by-hand)
+- [3. The release scripts](#3-the-release-scripts)
+- [Porting](#porting)
+
 A repository's two workflows, as one fixture holds them: the checks every pull request runs, and a
 release by hand that builds once and publishes to a bucket. Every file below is the fixture's own:
 
@@ -22,67 +33,6 @@ flowchart LR
   publish -->|"OIDC role, target's folder"| bucket["Bucket: files, then release.json"]
   publish -->|"dry run"| summary["Step summary:<br/>what would ship"]
 ```
-
-## 1. The checks
-
-```yaml
-name: Checks
-
-# Every pull request and every push to main: install from the lockfile, typecheck, test, and build.
-# Required by main's branch rule, so nothing merges that fails here.
-on:
-  pull_request:
-  push:
-    branches: [main]
-
-permissions: {}
-
-concurrency:
-  group: checks-${{ github.event.pull_request.number || github.ref }}
-  # a newer push replaces a pull request's run; a push to main always runs to the end
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-jobs:
-  checks:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      # event data is input: it reaches the shell through env, quoted, never through ${{ }}
-      - name: Check the pull request's title
-        if: github.event_name == 'pull_request'
-        env:
-          TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          if [[ ! "$TITLE" =~ ^[a-z0-9-]+:\ .+ ]]; then
-            echo "::error::Start the title with its area, as in 'web: Add the sign-in page'"
-            exit 1
-          fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "24"
-          cache: pnpm
-      - name: Install from the lockfile
-        run: pnpm install --frozen-lockfile
-      - name: Typecheck
-        run: pnpm typecheck
-      - name: Test
-        run: pnpm test
-      - name: Build
-        run: pnpm build
-```
-
-- **The title check reads the title from `env:`**, quoted. Written as
-  `[[ "${{ github.event.pull_request.title }}" =~ … ]]`, a title holding `"; curl … #` would run.
-- **The concurrency group** cancels a pull request's run when it gets a new push, and lets every
-  push to `main` run to the end.
-- **The job asks for `contents: read` only**, and the checkout keeps no token, so the install's
-  scripts cannot push or comment.
 
 ## 2. A release by hand
 
@@ -602,91 +552,6 @@ describe("publish-gcs.sh", () => {
   });
 });
 ```
-
-## 4. Pinned actions, kept current
-
-```yaml
-version: 2
-updates:
-  # Keeps every pinned action at its latest release: a pull request moves the commit and its tag
-  # comment together, and the checks run on it like on any change.
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
-    groups:
-      actions:
-        patterns: ["*"]
-```
-
-## 5. Linting a workflow
-
-The fixture's linter runs actionlint over each workflow and ShellCheck over each `run:` block, with
-every `${{ }}` replaced by a placeholder.
-
-```js
-// Lints workflow files with actionlint (its wasm build), then ShellCheck over every `run:` block,
-// with each `${{ }}` replaced by a placeholder. Usage: node tools/lint-workflows.mjs <file>…
-// The wasm build predates the `vars` context and the macos-15 runner, so those two messages are
-// counted apart as known-stale, never as findings.
-import { spawnSync } from "node:child_process";
-import fs from "node:fs";
-import path from "node:path";
-
-import { createLinter } from "actionlint";
-import YAML from "yaml";
-
-const shellcheckPath = new URL("../node_modules/shellcheck/bin/shellcheck", import.meta.url)
-  .pathname;
-const runActionlint = await createLinter();
-const STALE_PATTERN_LIST = [/undefined variable "vars"/, /label "macos-15" is unknown/];
-let findingCount = 0;
-let staleCount = 0;
-
-for (const filePath of process.argv.slice(2)) {
-  const text = fs.readFileSync(filePath, "utf8");
-
-  for (const result of runActionlint(text, path.basename(filePath))) {
-    if (STALE_PATTERN_LIST.some(pattern => pattern.test(result.message))) {
-      staleCount += 1;
-
-      continue;
-    }
-
-    findingCount += 1;
-    console.log(`${filePath}:${result.line}:${result.column} ${result.kind}: ${result.message}`);
-  }
-
-  const workflow = YAML.parse(text);
-
-  for (const [jobName, job] of Object.entries(workflow.jobs ?? {})) {
-    for (const step of job.steps ?? []) {
-      if (!step.run) {
-        continue;
-      }
-
-      const script = `#!/usr/bin/env bash\nset -eo pipefail\n${step.run.replace(/\$\{\{[^}]*\}\}/g, "PLACEHOLDER")}`;
-      const check = spawnSync(shellcheckPath, ["-s", "bash", "-"], {
-        input: script,
-        encoding: "utf8"
-      });
-
-      if (check.status !== 0) {
-        findingCount += 1;
-        console.log(
-          `${filePath} ${jobName} "${step.name ?? step.run.slice(0, 30)}":\n${check.stdout}`
-        );
-      }
-    }
-  }
-}
-
-console.log(`${findingCount} findings (${staleCount} known-stale messages set apart)`);
-process.exitCode = findingCount ? 1 : 0;
-```
-
-A repository with a current actionlint (`brew install actionlint`, or its release binary) runs it
-directly: it calls ShellCheck itself and knows every context and runner label.
 
 ## Porting
 

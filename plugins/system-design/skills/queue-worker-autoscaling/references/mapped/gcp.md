@@ -9,6 +9,15 @@ The platform-neutral rules are in [the skill](../../SKILL.md) and
 of GPU Cloud Run services, Cloud Workflows fan-out) are in [proven/gcp.md](../proven/gcp.md); this
 page does not repeat them except where the documentation gave a different fact.
 
+## Contents
+
+- [Replacing the controller](#replacing-the-controller)
+- [Per layer](#per-layer)
+- [Native fixes for lesson rules](#native-fixes-for-lesson-rules)
+- [Where Google Cloud differs from the proven numbers](#where-google-cloud-differs-from-the-proven-numbers)
+- [Not confirmed on an official page](#not-confirmed-on-an-official-page)
+- [Sources](#sources)
+
 ## Replacing the controller
 
 **Cloud Run worker pools with CREMA.** Fits pull workers that run for minutes. Worker pools are GA

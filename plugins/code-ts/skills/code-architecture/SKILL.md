@@ -2,8 +2,8 @@
 name: code-architecture
 description: >-
   Architecture standard for TypeScript apps, libraries, and skill and repository scripts: package
-  boundaries, layers, composition roots, scripted pipelines, state, cancellation, workers, and
-  validation. Use when creating, moving, or reviewing packages or scripts, or adding dependencies.
+  boundaries, layers, composition roots, scripted pipelines, and validation. Use when creating,
+  moving, or reviewing packages or scripts, or adding dependencies.
 ---
 
 # Code Architecture
@@ -151,6 +151,10 @@ flowchart LR
 - A lib may depend on another lib (the PDF lib on the platform lib); the graph stays acyclic.
 - A package reaches another only through its barrel, `@<scope>/lib-<folder>` or
   `@<scope>/app-<folder>`. `exports` lists only `.`, so a deep path does not resolve.
+- A package reaches its own modules through its `#<folder>/*` alias
+  (`#zip/zip-archive-rw.adapter.ts`, `#zip/index.ts`), never by its own package name, and never by
+  `./` or `../`. Import the `.ts` file, not NodeNext's `.js` name. The alias needs a name after `#`:
+  Node 22 rejects `#/…`.
 - Only a `<name>.adapter.ts` file imports a process or native library (`node:child_process`, resvg,
   Prism, puppeteer, mermaid-cli) or the API of the host the app runs inside (an editor's, a desktop
   shell's, a browser's extension API); the rest of the code calls the adapter. An Electron main
@@ -261,440 +265,59 @@ flowchart TB
 
 ## Package anatomy
 
-In the default layout, each folder under `src/apps/` and `src/libs/` is a private workspace package,
-listed in the package manager's workspace list (`pnpm-workspace.yaml`, or `workspaces` in the root
-`package.json` under npm, Yarn, and Bun) and consumed as TypeScript source through tsx. Apply the
-checks for this layout where the repository adopts it. For an existing layout, use its package
-boundaries and launch path. In a single-package repository the table describes the root package: its
-`package.json` keeps its own name, and its scripts run the entries.
-
-| Path                         | Lib                    | App            | Holds                                                                                                                                                                                                         |
-| ---------------------------- | ---------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `package.json`               | ✅                     | ✅             | `name` `@<scope>/lib-<folder>` or `@<scope>/app-<folder>`, `private`, `type: module`, `exports: { ".": "./src/index.ts" }`, `imports: { "#<folder>/*": "./src/*" }`, `typecheck` and `test` scripts, own deps |
-| `tsconfig.json`              | ✅                     | ✅             | `extends` one [environment base](#environment-tsconfigs); `include` `src/**/*.ts`, plus `test/**/*.ts` when tests exist                                                                                       |
-| `README.md`                  | ✅                     | ✅             | Per [§ README contract](#readme-contract)                                                                                                                                                                     |
-| `src/index.ts`               | Barrel and type root   | Type root only | Per [§ Packages, namespaces, barrels](#packages-namespaces-barrels)                                                                                                                                           |
-| `src/app.ts`                 | —                      | ✅             | The private barrel, grouped by folder                                                                                                                                                                         |
-| `src/cli.run.ts`             | —                      | ✅             | The entry: passes `process` as the CLI lib's runner's argv source with the command list and sets `process.exitCode` from its result                                                                           |
-| `bin/run.sh`                 | When it has an entry   | ✅             | Executable; `run.sh <entry> [args…]` runs `src/<entry>.run.ts` through tsx. The same bytes in every package                                                                                                   |
-| `src/cli/commands/`          | —                      | ✅             | One command interface implementation per `<name>.command.ts`                                                                                                                                                  |
-| `src/cli-interactive.run.ts` | —                      | When needed    | A menu entry over the same pipeline, run as the root script `app:<folder>:interactive`; its modules in `src/cli/interactive/`                                                                                 |
-| `src/base/`                  | When needed            | When needed    | The [base layer](#layers): building blocks no concept owns, shared interfaces, generic classes, and concept-free adapters (a cache, an Observer, a process runner)                                            |
-| `src/base/utils/`            | When needed            | When needed    | Stateless functions that import nothing from `core/`, one topic per file (`units.ts`, `time-formatter.ts`); no classes                                                                                        |
-| `src/core/<concept>/utils/`  | When needed            | When needed    | Stateless functions over that concept's data, one topic per file (`catalog-entries.ts`); no classes                                                                                                           |
-| `src/config/`                | When needed            | When needed    | Runtime configuration and static inputs the package ships (paths, prompt files, its env and paths services), beside the [base layer](#layers)                                                                 |
-| `src/core/<concept>/`        | ✅                     | ✅             | The [core layer](#layers): one folder per concept (`core/deck/`, `core/verify/`), adapters beside the domain code they serve                                                                                  |
-| `test/`                      | When it has pure logic | ✅             | node:test suites mirroring `src/`, per `code-unit-tests-architecture`                                                                                                                                         |
-| `docs/`                      | —                      | When needed    | An input contract too large for the README (`deck-format.md`)                                                                                                                                                 |
-
-- **Code lives in `src/`, tests in `test/`, the launcher in `bin/run.sh`.** Nothing else sits at the
-  package root; the checks fail on an entry outside the table.
-- **Dependencies live where they are imported.** A dependency on a workspace package takes the
-  manager's local form: `workspace:*` under pnpm, Yarn, and Bun, a version range under npm. pnpm's
-  non-hoisted `node_modules` and Yarn Plug'n'Play turn an undeclared dependency into an error; a
-  hoisted `node_modules` (npm, Yarn's `node-modules` linker) resolves it until the package moves, so
-  review checks the declarations there. The root keeps the tooling (ESLint, Prettier, TypeScript,
-  tsx) and preview CLIs; under Plug'n'Play, a package also declares each tool its own scripts run.
-- **Pin what changes output.** A dependency whose version changes rendered output (mermaid-cli,
-  marp-cli) is pinned exactly. After a lockfile change that moves it or a library it loads,
-  re-render and recheck.
-- **A package's `src/` is scoped by layer**, per [§ Layers](#layers). Beside its entry files an app
-  holds only `cli/` (the entry layer: `commands/`, `interactive/`), `config/`, `core/` (domain code,
-  one folder per concept), and `base/` (what several concepts build on); a React web app holds
-  `app/` and `skeleton/` in place of `cli/` (`react-architecture` § Web app); an Electron app holds
-  one folder per process, and its main holds `shell/` in place of `cli/` (`electron-architecture` §
-  Layout); a lib holds `config/`, `core/`, and `base/` beside its `index.ts`; the checks fail on
-  anything else. Folders that share a prefix nest under it (`cli/commands/`, never `cli-commands/`);
-  a hyphen only names one concept (`capture-builder/`). A `core/` of more than about eight concepts
-  groups them into sub-scopes by stage, beside `composer/`: report-builder's `core/input/`,
-  `core/output/`, `core/quality/`.
-- **A role suffix names what a module is, from a closed set**, after the kebab-case stem
-  `code-standards` § Names gives every file. `<name>.run.ts` is an entry Node runs, and only it
-  reads argv and the working folder and sets the exit code, handing the first two down; nothing
-  imports it. The environment and the streams have their own owners: the env lib reads
-  `process.env`, a server log lib writes stdout and stderr, and an adapter reads stdin.
-  `<name>.adapter.ts` imports a process or native library; `<name>.service.ts` holds a Service class
-  (in its lib's `core/`) or the package's one instance of one (`config/env.service.ts`,
-  `config/paths.service.ts`); `<name>.command.ts` is one command interface implementation and is all
-  `cli/commands/` holds; `<name>.config.ts` holds configuration values in `config/`
-  (`runtime.config.ts`); `<name>.error.ts` holds one typed error class, `<Name>Error`
-  (`env.error.ts` holds `EnvError`, `cli-usage.error.ts` holds `CliUsageError`). The barrel key
-  keeps the role except for an adapter's (`envService`, `buildCommand`, `runtimeConfig`, `EnvError`,
-  but `archiveBundleSource`); `<name>.test.ts` and `types.ts` complete the set, and the checks fail
-  on any other suffix or a misplaced one.
-- **A type lives with its source.** A module declares the types it defines in its own
-  `declare module` block, in its folder's namespace: a class's `INSTANCE`, a function's options and
-  result, a command's report, a config's shape. A folder's `types.ts` holds only the vocabulary no
-  single module defines: the role interfaces its adapters implement, with the types their signatures
-  use, and the values several concepts pass between them. A `types.ts` left empty is deleted.
-- **A module with no runtime value is `types.ts`.** It holds only its folder's `declare module`
-  block (`core/quality/verify/types.ts`); the checks fail on any other module without a default
-  export.
-- **Utils sit at the level of what they know**, one topic per file, stateless, no classes.
-  `base/utils/` takes functions that import nothing from `core/`: unit conversions, clock and stamp
-  formatting, hashing, guards, math, and tokenizers over plain values (argv to a flag map). A
-  function over one concept's data goes in that concept's `utils/`
-  (`core/catalog/utils/catalog-entries.ts`). A class module holds its class and constants and no
-  free functions: a helper that needs no state is a util, and one that needs the instance's state is
-  a `#private` method. A module whose functions are the concept's own job, such as the deck parser,
-  stays a concept module named for its role. A util two packages need moves to a lib.
-- **Folders name concepts** (`deck/`, `layout/`, `verify/`), never build output. `build/` and
-  `dist/` collide with ignore patterns: an unanchored `build/` hides every folder of that name from
-  git and lint. Composition lives in `core/composer/`.
-- **In this layout, an app runs as its root script**: `pnpm app:<app> <command>`, or
-  `npm run app:<app> -- <command>`, since npm passes arguments on only after `--`. The script is
-  named `app:<app>` or `app:<app>:<variant>`; the checks check this. For example,
-  `"app:<app>": "src/apps/<app>/bin/run.sh cli"`, and `"app:<app>:interactive"` with
-  `cli-interactive`. `bin/run.sh` is committed in each package and says how its entries run
-  (`exec node --import tsx src/<entry>.run.ts`); a TypeScript entry carries no shebang. Every copy
-  holds the same bytes, which the checks enforce, so a change to one is made to all. The launch
-  depends on no install-time link: no `bin` field, nothing in `node_modules/.bin`, so a clone runs
-  the same commands as this checkout once its dependencies are installed. It passes argv, the exit
-  code, and both output channels through unchanged. Relative argv paths resolve against the repo
-  root, where the package manager runs root scripts, wherever the command is typed.
-- **A package owns the scripts over its own folder; the root only fans them out.** A root script
-  reaches a package only through its `bin/run.sh`, never into its files. It runs `typecheck`,
-  `test`, and `build:clear` (in parallel when packages build) through the manager's run over every
-  workspace package, such as `pnpm -r` or `npm run <script> --workspaces`, never by globbing package
-  folders. A package that builds names its output in its own `build:clear`. An app is not run
-  through a per-package run (`pnpm --filter`, `npm run --workspace`, `yarn workspace`): it runs in
-  the package folder, breaking relative argv paths, and pnpm's filtered run is recursive, so it also
-  turns every failing exit into `1` (losing the CLI's `2`) and adds an error box on stderr.
+When adding a module or a dependency to a TypeScript package, or laying one out or reviewing it,
+read [`references/package-anatomy.md`](references/package-anatomy.md#package-anatomy).
 
 ### Environment tsconfigs
 
-Each package's `tsconfig.json` extends one environment base: `universal` (the ES library only),
-`server` (adds Node types), or `client` (adds the DOM). A package that runs in both places stays
-`universal`, so a stray `process` or `document` fails typecheck; its suites typecheck through a
-project of their own, per `code-unit-tests-architecture` § Typecheck. The root `typecheck` script
-checks the root and every package.
+When choosing a TypeScript configuration for a package, read
+[`references/package-anatomy.md`](references/package-anatomy.md#environment-tsconfigs).
 
 ## Packages, namespaces, barrels
 
-A package exposes two names and nothing else:
-
-- **Runtime barrel** — one UPPERCASE object in the package's `index.ts` (`ZIP`) that maps each
-  module by name, with no spreads. A class module default-exports the class, keyed by it
-  (`ZIP.ZipArchiveRW`); a module of one ready instance or constant exports that value, keyed by it
-  (`ZIP.zipExporter`, `ZIP.toolPath`). Any other module — functions, with or without constants —
-  default-exports an object of them, even of one, keyed by module name
-  (`RB.core.input.deck.noteTimingParser.noteSeconds`, `ZIP.xmlText.escapeXml`): the key names the
-  file, and a second function joins without moving a call site. The checks fail on a
-  default-exported function. No class or function is exported by name. Keys in a barrel and in a
-  default-export object run in three groups, each alphabetical: PascalCase classes, camelCase
-  functions, instances, and folders, then UPPER_SNAKE constants
-  (`{ ShapeReader, parseShape, MAX_SIZE }`); the checks check the order.
-- **A barrel ends in `as const`**, so every key, nested folders included, is read-only to the type
-  checker and nothing can swap a module out of it. It is never `Object.freeze`d: no code writes to a
-  barrel at run time, the callers are typechecked, and a freeze stops at the top level while the
-  classes and function objects it hands out stay open.
-- **PascalCase constructs, camelCase is ready.** A module that exports a class is keyed by the class
-  (`RB.verify.PdfFontReader`); one that exports a ready instance is keyed camelCase by it
-  (`ZIP.zipExporter.convert`). A class that would hold only static members is exported as one
-  instance instead, its public members delegating to private statics (`ZIP.zipTool.isAvailable`).
-  The key spells the kebab-case file stem in camelCase, with a capital first letter for a class
-  (`work-dir-rw.ts` is `RB.base.WorkDirRW`), and the checks fail on a mismatch. An app keeps its
-  barrel private in `app.ts`, nested exactly like its folders: one camelCase key per folder from
-  `src/` (`RB.cli.interactive.InteractiveSession`, `RB.core.output.render.RendererChain`,
-  `RB.base.utils.timeFormatter.formatClock`), so a key says where the code lives and which layer it
-  belongs to. Its `index.ts` holds only the type root. A lib's barrel is public, so it stays flat
-  (`LOG.Logger`, never `LOG.core.logger.Logger`): a lib reorganizes its folders without moving a
-  call site.
-- **Type root** — an empty PascalCase namespace in `index.ts` (`export namespace Zip {}`). Each
-  module adds its types with `declare module "<package>" { namespace Zip.Feature { … } }`; a class's
-  type is `Zip.ZipArchiveRW.INSTANCE`, declared as
-  `namespace ZipArchiveRW { type INSTANCE = ZipArchiveRW; }`. An app's namespaces follow the same
-  folder path in PascalCase (`Rb.Core.Input.Deck`, `Rb.Cli.Interactive`, `Rb.Core.Composer`). A
-  lib's type root is public like its barrel, so it never names a folder: a type sits at the root
-  (`Log.Sink`) or under its module's name (`Cli.ProcessIo.IoFlags`), never `Cli.Core.Io`, and a move
-  inside the lib changes no consumer. Consumers write `import { ZIP, type Zip } from "<package>"`,
-  and the inline `type` erases the root. A module that only declares types, with no other import or
-  export, is a script, where `declare module` declares a new module instead of adding to the root:
-  it ends with `export {};`. A namespace member exists only in a program that contains its declaring
-  file, so each tsconfig includes the folders that declare what it reads.
-- **Imports** — another package only through its barrel, never a deep path. A package reaches its
-  own modules through its `#<folder>/*` alias (`#zip/zip-archive-rw.adapter.ts`, `#zip/index.ts`),
-  never by its own package name, and never by `./` or `../`. Import the `.ts` file, not NodeNext's
-  `.js` name. The alias needs a name after `#`: Node 22 rejects `#/…`.
-- **Module scope never reads the barrel.** A module and its barrel import each other, so a top-level
-  read (a constant, a static field, an `extends`) runs before the barrel exists and throws
-  `Cannot access … before initialization`. Read it inside functions and methods; the `barrelLoad`
-  test catches a regression.
-- **Lint the shape** — named exports only in barrel files, no spreads or renamed keys in a barrel, a
-  barrel object without `as const`, no types exported from a barrel, no deep cross-package imports,
-  no own-package self-import by name, and `consistent-type-imports` with inline type imports.
+When defining a package's barrel, exports, or type namespaces, read
+[`references/package-anatomy.md`](references/package-anatomy.md#packages-namespaces-barrels).
 
 ## Inside an app
 
-The entry, domain, and adapter layers of `code-standards` § Module organisation take this shape:
-
-- **Entry** — `cli.run.ts` lists the commands, runs the CLI lib's runner on them, and sets
-  `process.exitCode` from its result, never `process.exit()`, which can cut off output still
-  buffered for a pipe. A command parses and validates its flags, wires the modules, writes, and
-  returns the exit code. It gets two channels in `run(commandLine, io)`: results go verbatim to
-  `io.output` (stdout), diagnostics to `io.logger`, a logger already scoped `<app> <command>`
-  (stderr). Never `console` or `process.stdout`; lint bans both.
-- **Domain** — returns values, reports, warnings, and expected outcomes for the command to write,
-  and throws typed errors for faults (`code-standards` § Outcomes and faults). The CLI lib's
-  `CliUsageError` marks bad flags, and the runner prints the command's usage after it. A class that
-  must log mid-run takes the log lib's logger interface in its constructor, never a module-level
-  logger, so tests pass the log lib's silent logger or a memory sink.
-- **Composition root** — one class per pipeline constructs the concrete adapters and strategies and
-  passes them down: `DeckBuilder` builds the `ImageCatalog` with its loaders and the
-  `RendererChain`. Below it, collaborators arrive through constructors typed as interfaces. A
-  process that stays up builds every part once in one root module:
-  - Each part is a constant named after its class in UPPER_SNAKE (`UPLOAD_QUEUE_SERVICE`), parts of
-    one kind are one object keyed by name, and every constructor gets its deps object in the
-    repository's dependency order (`code-standards` § Encapsulation).
-  - A part builds its own wiring. The root writes a closure or an adapter inline only when it needs
-    several of the root's own values: `new ApiClient({ config, versionHeader })`, not a fetch
-    wrapper written at the root.
-  - The root passes inputs, never a state it assembled for a part: a store derives its starting
-    state from the config and files it is given.
-- **Use case** — when two entries run one workflow (a command and the interactive menu), the
-  workflow is one class in `core/composer/` (`RB.core.composer.IngestUseCase`): the entries gather
-  input, call it, and show the result, and neither wires the pipeline itself.
-- **Lifecycle** — in a process that stays up (a server, a daemon, a watcher, an extension, a desktop
-  app), each part that holds a resource, a timer, or a subscription plays one `Startable` role,
-  `start()` and `dispose()`. Building a part does nothing: it touches the host, opens, or subscribes
-  only in `start()`. One lifecycle class starts the parts in the composition root's order and, on
-  shutdown, disposes the started ones in reverse. The part that takes requests stops first, so
-  nothing answers while the rest goes down, and an error in one `dispose()` is logged while the
-  others still run.
+When wiring an app, adding an entry or a command to it, or defining its startup and shutdown, read
+[`references/app-lifecycle.md`](references/app-lifecycle.md#inside-an-app).
 
 ### CLI contract
 
-- The documented entry point runs a command and can list commands, for example
-  `pnpm app:<app> <command>` or `pnpm app:<app>`. An unknown command or bad flag prints usage.
-- Flags are `--flag value` or `--flag=value`; a bare flag reads as `"true"`.
-- Exit `0` when done, `1` on bad input or a failed step, `2` for findings the caller must act on
-  (`verify`).
-- stdout carries results only, so it pipes; logs, errors, and the usage a bad command or flag prints
-  go to stderr, while `--help` asked for is a result. Every app takes the log flags the runner
-  reads: at least `--log-level` and `--log-format`, each over its `LOG_*` variable, the flag
-  winning. The server log lib documents the rest it offers, such as `--silent`, a destination, or
-  colour.
-- Outputs go only to paths named on argv, and a command never silently replaces a person's work on
-  an output: report-builder stops when the deck changed since its build, until `--absorbed`.
-- A command that writes to a live system (a database, a cloud account, a deployed app, a vendor API)
-  also follows `code-ops-commands`.
+When adding or changing a command, its arguments, output, or exit status, read
+[`references/app-lifecycle.md`](references/app-lifecycle.md#cli-contract).
 
 ### Inputs and expensive steps
 
-- **Validate input files at the boundary.** A JSON input is parsed as `unknown` and checked into its
-  type, with one error naming every missing or mistyped field (`parseProfile`). Never cast a parsed
-  file to its type.
-- **Skip unchanged work by content hash.** An expensive step records a sha256 over everything that
-  changes its output (tool version, options, source) and reruns only on a mismatch or a missing
-  output; `--force` overrides (`diagrams`).
-- **Read the environment through `env.service.ts`.** A package that reads a variable declares it in
-  its own `env.service.ts` (`src/config/`): a typed declaration of every variable it reads (a zod
-  schema, or the env lib's own field readers), each with its type, whether it may be unset or has a
-  default, and a one-line comment, default-exported as one instance of the env lib's `EnvService`
-  (`RB.config.envService`). Code reads `envService.values` inside functions, never at module scope,
-  so a bad value fails inside the command; a suite passes `envService.read(source)`. A package that
-  starts a child process builds the child's environment through the env service, never from
-  `process.env`. The env lib is the only reader of `process.env`, and ESLint fails it anywhere else.
-- **A browser app with deployment settings reads them once, at bootstrap.** The server sends them
-  with the page (an inline JSON element or a settings request), and `src/config/` parses them by a
-  schema into readonly groups; a missing or bad value fails before the app or any service that reads
-  them starts. Build-time constants carry only what the build knows (version, build mode), so one
-  bundle serves every deployment, and nothing secret reaches the browser.
-- **Name paths in `paths.service.ts`, never climb to them.** A package that reads its own files or
-  the repo root declares them in its `paths.service.ts` (`src/config/`): one instance of the paths
-  lib's `PathsService` over `import.meta.url`, the marker file that finds its root, and a map of
-  names relative to that root (`RB.config.pathsService.getPath("prompts")`). Code reads it inside
-  functions. ESLint fails a `..` segment in a string passed to `path.*` and any
-  `import.meta.dirname`; a skill script, which cannot import `src/`, roots on the nearest folder
-  above `import.meta.url` that holds its `SKILL.md`.
-- **Parse outside data tolerantly.** Data the package observes rather than owns — a server's
-  response, a record another tool keeps, a file a released version wrote — is parsed in its adapter
-  by a schema tagged `@external` and mapped there to a domain type. One list item in an unexpected
-  shape is skipped and logged, a field that may arrive malformed takes a default
-  (`.catch(fallback)`), and keys the parser does not know are reported by name: one bad entry never
-  fails the list. Input the user hands over stays strict, per the first bullet.
-- **A secret stops at its parser.** Code that reads a credential record parses it into a summary
-  type with no field that could hold the secret (`hasPassword: boolean`, a key id cut to its first
-  and last four characters), so nothing downstream can print one; the secret itself travels only
-  from the env service or the secret store to the client that sends it. The log lib blanks fields
-  whose key names a secret (`token`, `secret`, `password`, `cookie`, `authorization`, `api-key`)
-  before it writes, and variables that work only together (a key id and its secret) are checked
-  both-or-neither by a refinement in the env schema.
+When a package reads input files, the environment, its own paths, outside data, or a credential, or
+plans expensive work, read
+[`references/app-lifecycle.md`](references/app-lifecycle.md#inputs-and-expensive-steps).
 
 ## Contracts between processes
 
-Code on two sides of a process boundary — a worker, a window and the process that hosts it, an
-extension and its page, the two ends of a socket, a client and the server it ships with — talks
-through one contract module.
-
-- **One schema per message, types inferred.** The contract declares each message once, as a schema,
-  grouped by direction: requests that get an answer, notices that get none, and pushes from the
-  other side. Every message type is inferred from its schema (`z.infer`); nothing restates a shape.
-- **Transport names stay inside the contract.** Channel, topic, and route strings live in one module
-  that only the contract and the transport adapters import. Everyone else calls by typed key
-  (`router.handle("download", …)`, `bridge.invoke("download", request)`), and lint bans the raw
-  transport (`postMessage`, the bus object, the channel module) outside those files.
-- **The receiver checks, the sender types.** The side that runs a request checks who sent it
-  (origin, frame, peer) and parses the payload against its schema, refusing and logging either
-  failure. What the trusted side sends is only typed, so a sandboxed side imports the contract's
-  types, never its schemas, and does not bundle the schema library.
-- **A request always answers.** It resolves to the never-rejecting result of `code-standards` §
-  Outcomes and faults, and the asking side gives up after a timeout, so a dead peer cannot stall it.
-- **Generic access keeps its types.** The contract object is annotated as a mapped type over its own
-  keys (`{ readonly [K in RequestKey]: { request: z.ZodType<Request<K>>; … } }`), so `contract[key]`
-  with a generic `key` keeps that key's types without a cast.
-- **Versions travel with requests.** A client that does not deploy with its server (an installed
-  app, a CLI, an extension) names its version on every request; below the server's minimum the
-  server answers HTTP 426 and the client shows the way to update. A server change is additive, or it
-  raises that minimum in the same deploy.
-- The inferred types have type-level assertions (`code-unit-tests-architecture` § Type-level tests).
+When defining messages across process boundaries, load `runtime-architecture` § Contracts between
+processes.
 
 ## State with one owner
 
-When several views or processes show the same state — a server and its clients, a background process
-and its views, a worker and its pages — one side owns it and the others hold copies. The state
-library is the repository's own (a reducer store, signals, observables); these rules hold for any of
-them. Views in one process that read one model share it and need none of the copy rules below.
-
-- **One owner changes the state, and data flows one way.** Only the owner applies a change. A view
-  reads its copy and never writes it; it asks the owner through one typed object of named requests
-  (`client.actions.sendSettingsEdit(edit)`), each a call that does not wait and whose failure the
-  owner logs. A view awaits a call only for an answer it shows.
-- **A control shows what the owner holds.** No view keeps its own optimistic copy of an owned value,
-  so a change appears once the owner has made it, whichever view, menu, or command asked. Text the
-  person is still typing is a draft local to the view until it is applied.
-- **A copy is a snapshot plus numbered changes.** The owner sends each changed part with a version
-  that only rises. A view subscribes before it reads the snapshot, so a change sent meanwhile is not
-  lost, replaces a part only with a newer one, and renders once its copy holds the snapshot. A part
-  only the owner needs is never sent.
-- **Real-time data skips the state.** What changes many times a second (progress, a live position)
-  would cost a reducer, an equality check, the reactions, and a copy to every view on each change:
-  the part that produces it pushes it directly, and the one view that shows it listens and writes it
-  to the screen itself.
-- **An unchanged value keeps its identity.** A part that takes a whole new value keeps the old one
-  when the two are equal, so reactions and copies see nothing to act on.
-- **Reactions read through selectors.** Code that reacts to a change reads state only through the
-  selectors views use, so a part's shape is read in one place. It does no I/O while it registers
-  (that waits for `start()`, [§ Inside an app](#inside-an-app)), and when requests overlap, the
-  latest wins and the older ones are cancelled ([§ Cancellable work](#cancellable-work)).
-- **A request splits into what needs nothing and what needs the outside world.** The state change
-  applies what needs nothing more; a reaction runs what needs I/O (a dialog, the OS, the network)
-  and records its result as a new change. Both list every request kind (`code-standards` § Module
-  organisation).
-- **The state starts from what is known.** Each part starts from what the owner reads at launch
-  (config, saved files, the OS), never a placeholder default shown as real. What the outside world
-  changes without telling the owner (an OS setting, who is signed in) is read again on an event that
-  can follow it, such as a view gaining focus.
+When deciding which process or component owns shared state, load `runtime-architecture` § State with
+one owner.
 
 ## State that outlives a run
 
-- **Saved state goes through one store.** A JSON file of state is read and written by one store
-  class. A write goes to a temporary sibling and is renamed over the file, so a crash leaves the old
-  file or the new one. A read is checked by the file's schema, and a missing, unparseable, or
-  wrong-shaped file gives the default with a logged warning. A key a released version wrote keeps
-  its name and meaning; a change of meaning is a new key or a new format version.
-- **Long work is a saved state machine.** Work that outlives one call (an upload, a sync, a batch)
-  is a queue of jobs, each in one of a closed set of states (`queued`, `waitingNetwork`, `running`,
-  `failed`), saved after every confirmed step. A restart resumes each job from its last confirmed
-  step; a lost network parks jobs in their waiting state and its return wakes them; how many steps
-  run at once is a named constant; a stop lets running workers finish their current step.
-- **One at a time where overlap breaks.** An operation two callers must not run at once — a token
-  refresh, a migration, a rebuild — keeps its promise in a field while it runs, and later callers
-  join it: `this.#refreshing ??= this.#refresh().finally(() => { this.#refreshing = null; })`. A
-  credential the provider rotates on use is saved before it is used, since the old one is already
-  gone.
-- **A file has one writer.** Only one part writes a saved file; the others read it at launch or ask
-  that part. A part that reports a change it made itself settles its own state and file first and
-  reports last, so the reaction to its report finds nothing left to change. A step that saves a
-  choice before work that can fail (sign out, then restart) finishes in `finally`, so what is saved
-  and what runs cannot drift apart.
+When designing state that persists between runs, load `runtime-architecture` § State that outlives a
+run.
 
 ## Cancellable work
 
-Work that a newer request, a closed view, or a shutdown can make useless stops when that happens,
-and releases what it holds.
-
-- **The owner holds the handle.** The part that starts the work keeps its cancel handle (an
-  `AbortController`, a task) in a field, cancels it when the work is superseded or the part is
-  disposed, and awaits the cleanup before it starts the next run or reports itself stopped.
-- **A request flow takes an `AbortSignal`.** A fetch, a read, or a chain of them passes the caller's
-  signal down to every call: the client stops waiting and aborts the transport, though work the
-  server has already started may still finish. This covers most work, with plain `async` and
-  `await`.
-- **A stepwise flow that acquires resources runs as a scoped task.** When a flow opens or starts
-  things one step at a time (a media pipeline, a device, a worker, child tasks) and a newer request
-  can supersede it midway, an `async` chain stops only where it checks the signal, and its cleanup
-  is whatever each step remembered to write. Such a flow is a generator function under a
-  structured-concurrency runtime (effection, or the repository's own): each `yield` is a point where
-  a halt stops it, its `finally` releases what it acquired, and child tasks end with it. The task
-  bridges its halt to an `AbortSignal` for the requests it makes, and an acquisition that cannot be
-  aborted releases its result when it arrives after the halt. A generator is used only for this;
-  everywhere else stays `async`.
-- **The latest attempt wins.** A part that runs one attempt at a time takes a new, rising attempt
-  id, then halts the previous attempt and awaits its cleanup. It checks the id again before it
-  starts work and before it commits a result, and drops any result whose id is no longer current.
-- **A cancel is an outcome.** A cancelled run returns a `cancelled` member of its outcome union
-  (`code-standards` § Outcomes and faults), never an error matched by its message, and a caller that
-  cancelled it ignores it.
+When work can be superseded or stopped (a newer request, a closed view, shutdown), load
+`runtime-architecture` § Cancellable work.
 
 ## Work off the main thread
 
-A worker runs code on a thread of its own: a browser's dedicated worker, an audio worklet, a Node
-`worker_threads` worker. It talks to its owner through
-[§ Contracts between processes](#contracts-between-processes); these rules add what a thread
-changes. Code: [references/workers.md](references/workers.md).
-
-- **A worker is for work that blocks the thread or must keep time where the thread cannot.** CPU
-  work a trace shows as a long task on the thread that serves the person (parsing a large file,
-  encoding, hashing, image processing, searching a large index) moves to a worker; I/O stays, since
-  awaiting it blocks nothing. Audio processed block by block runs in an audio worklet, which the
-  audio thread calls for every block and which lives with its audio graph: its owner disconnects the
-  node and closes the context, and the rules on starting and ending a worker below do not apply.
-- **The owner keeps the state; the worker computes.** The worker takes inputs and returns results,
-  keeping at most a cache of its own inputs, and the owner applies each result
-  ([§ State with one owner](#state-with-one-owner)), so a restarted worker loses nothing. The
-  computation is a plain function the worker file calls, so a suite tests it without a worker.
-- **A worker's own channel is typed, not checked.** A dedicated worker and its creator come from one
-  build, so their messages are the trusted side's typed messages of § Contracts between processes.
-  Data the worker reads from outside, and a port handed to other code, are checked as that section
-  says.
-- **Large data changes hands; it is not copied.** A message is a structured clone of plain data. An
-  `ArrayBuffer`, an `ImageBitmap`, or a `MessagePort` in the transfer list moves to the receiver and
-  leaves the sender without it. A typed array moves its whole buffer, so the sender passes one that
-  owns all of a non-shared buffer (`Float32Array<ArrayBuffer>`), or a copy. Input that several
-  requests share is sent once and named by the requests after it.
-- **One reusable worker per kind of work, started on first use, ended with its owner.** A worker
-  costs a fetch and an evaluation to start, so its owner creates it on the first request, reuses it,
-  and terminates it on dispose; the owner takes the creating function as a dependency, which keeps
-  the bundler's `new Worker(new URL(…))` literal in one place and gives a suite a fake. A pool comes
-  only after a measurement shows one worker is the bottleneck; its size starts from the machine's
-  estimate (`navigator.hardwareConcurrency`, `os.availableParallelism()`) and grows only while a
-  benchmark shows a gain.
-- **Every request ends in an outcome.** A request takes the caller's signal and a deadline
-  ([§ Cancellable work](#cancellable-work)). A failure to create the worker or send the message, a
-  message that cannot be read (`messageerror`), a crash (`error`, or Node's `exit`), and a missed
-  deadline each answer the pending requests as failed. The owner ignores a reply from a worker it
-  has already replaced: a browser drops replies still queued from a terminated worker, but Node's
-  `terminate()` finishes later and can still deliver one.
-- **Cancelling a computation ends it.** A computation that runs in chunks yields a task between them
-  (`setTimeout`, `scheduler.yield()`), so a cancel message can arrive, and checks for it; one that
-  cannot is stopped by terminating its worker, and the next request starts a new one.
-- **A cadence that must hold in a hidden tab takes its wakeups from a worker.** A hidden page gets
-  no animation frames, and its own timers are throttled: to once a second, and in Chromium to once a
-  minute for chained timers after five minutes hidden, on a page that is silent and has no WebRTC
-  connection. A loop that must keep time while hidden (a recording's frame pump, a countdown, a
-  session heartbeat) runs on animation frames while the page is visible and on the ticks of one
-  shared timer worker while it is hidden. The worker only wakes the page: the loop's step still runs
-  on the page's thread, and it works out what is due from a clock, since ticks arrive late and in
-  bursts. No browser promises a worker's cadence, so a test with the tab hidden for more than five
-  minutes checks it on every target browser. A frozen page's workers freeze with it, and a worker
-  does not keep a tab from being frozen or discarded, so work that must survive that saves its
-  progress as it goes ([§ State that outlives a run](#state-that-outlives-a-run)). A desktop window
-  that must keep time turns its host's throttling off instead (`electron-architecture` § Windows);
-  the page then always reads as visible, so the host's own window state tells it when no one is
-  looking.
-- **Work only a viewer needs pauses while hidden.** Polling that refreshes what someone is looking
-  at (a list, comments, notifications) stops while the page is hidden and refreshes once on return.
+When deciding whether work leaves the main thread, or changing a worker, load `runtime-architecture`
+§ Work off the main thread.
 
 ## Regression gates
 
@@ -783,19 +406,10 @@ when a README draws; `visual-explain`, where it is installed, says how to write 
   and tolerated item by item; no secret value reaches a summary type or a log line.
 - The host's API appears only in adapters and the composition root; errors are translated by the
   layer that understands them.
-- Messages between processes come from one contract: each schema once, types inferred, the receiver
-  checking sender and payload, every request answering within a timeout.
-- Saved state goes through a store with atomic writes and schema-checked reads, each file with one
-  writer; long work resumes from its last confirmed step; parts of a long-running process are
-  `Startable`, built once in one composition root that passes inputs, not assembled state.
-- Shared state has one owner: views read copies built from a snapshot and numbered changes, ask
-  through named requests, and show what the owner holds; real-time data bypasses the state.
-- Work that can be superseded is cancelled by its owner: requests take a signal, stepwise resource
-  flows run as scoped tasks that release in `finally`, stale attempts are dropped, and a cancel is
-  an outcome.
-- A worker holds CPU work or a hidden-tab cadence, never state: it starts on first use, moves large
-  buffers by transfer, answers every request with an outcome, ends on cancel or dispose, and its
-  cadence was checked with the tab hidden.
+- Parts of a long-running process are `Startable`, built once in one composition root that passes
+  inputs, not assembled state.
+- Code with process messages, shared or saved state, cancellable work, or workers also passes the
+  `runtime-architecture` review checklist.
 - Every lint restriction names its fix, and a boundary between layers is a rule.
 - Each new guard was seen to fail on a planted violation.
 - In a package: one default export per module (the value itself when there is one), types in the

@@ -1,12 +1,17 @@
 # AWS: one role per environment
 
-The roles the release workflow of `ci-github-actions` (references/workflows.md § 2) assumes, in
+The roles the release workflow of `ci-github-actions`
+([§ 2](../../ci-github-actions/references/release-workflow.md#2-a-release-by-hand)) assumes, in
 Terraform. What was checked:
 
 - `terraform fmt` and `terraform validate` pass with the AWS provider 6.74.
 - A plan with stub credentials creates the provider and the two roles, and renders the policies
   below. It ran with a literal provider ARN, since the real one is known only after apply.
 - Nothing was applied to an AWS account.
+
+## Contents
+
+- [Porting](#porting)
 
 ```hcl
 # The roles a release job assumes with GitHub's OIDC token, so the job holds no AWS key. One role per
