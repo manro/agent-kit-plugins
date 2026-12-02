@@ -7,11 +7,38 @@ import { builtinRules } from "eslint/use-at-your-own-risk";
 import prettierRecommended from "eslint-plugin-prettier/recommended";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
 import unusedImports from "eslint-plugin-unused-imports";
+// <module-only>
+import { type Options, resolveConfig } from "prettier";
+// </module-only>
 import tseslint, { type ConfigArray } from "typescript-eslint";
 
 import { SHARED_RULES_MAP, SHARED_TYPE_AWARE_RULES_MAP } from "./lint-rules.tpl.ts";
 
 const TS_RULE_PREFIX = "@typescript-eslint/";
+
+// A module region gives max-len Prettier's width; a CommonJS one cannot wait for it at load,
+// and leaves the width to prettier/prettier.
+// <module-only>
+/** Prettier's options here: .editorconfig's width and indent unless a Prettier config sets them. */
+const PRETTIER_OPTIONS: Options =
+  (await resolveConfig(new URL(import.meta.url), { editorconfig: true })) ?? {};
+
+const MAX_LEN_OPTIONS = {
+  ...(PRETTIER_OPTIONS.printWidth === undefined ? {} : { code: PRETTIER_OPTIONS.printWidth }),
+  ...(PRETTIER_OPTIONS.tabWidth === undefined ? {} : { tabWidth: PRETTIER_OPTIONS.tabWidth }),
+  ignoreUrls: true,
+  ignoreStrings: true,
+  ignoreTemplateLiterals: true,
+  ignoreRegExpLiterals: true
+};
+
+/**
+ * Comments and long names, which Prettier cannot wrap, at Prettier's width. Without one, ESLint's
+ * default is Prettier's; an .editorconfig `max_line_length = off` turns the rule off.
+ */
+const MAX_LEN_RULE: Linter.RuleEntry =
+  PRETTIER_OPTIONS.printWidth === Number.POSITIVE_INFINITY ? "off" : ["error", MAX_LEN_OPTIONS];
+// </module-only>
 
 /** An import of `layersList` through the package's `#<folder>/` alias or a `../` path. */
 const buildLayerBan = (layersList: readonly string[], message: string) => ({
@@ -62,6 +89,21 @@ export const buildSharedConfigList = ({
       plugins: { "simple-import-sort": simpleImportSort, "unused-imports": unusedImports },
       rules: { ...SHARED_RULES_MAP, ...SHARED_TYPE_AWARE_RULES_MAP }
     },
+    // <module-only>
+    { files: [...tsFilesList], rules: { "max-len": MAX_LEN_RULE } },
+    // </module-only>
+    // <commonjs-only>
+    // typescript-eslint parses every file as a module; a CommonJS file has `require` and `module`.
+    { files: ["**/*.cjs", "**/*.cts"], languageOptions: { sourceType: "commonjs" } },
+    // This config requires its packages and keeps the helpers its own code may not call.
+    {
+      files: ["eslint.config.cjs", "eslint.config.cts"],
+      rules: {
+        "@typescript-eslint/no-require-imports": "off",
+        "@typescript-eslint/no-unused-vars": "off"
+      }
+    },
+    // </commonjs-only>
     {
       plugins: { layers: buildRuleCopiesPlugin({ "higher-imports": "no-restricted-imports" }) }
     },

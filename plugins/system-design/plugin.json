@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "system-design",
-  "version": "0.40.0",
+  "version": "0.41.0",
   "description": "System design from proven practice: designing systems, services, and the changes between them, for Claude Code and Codex.",
   "author": {
     "name": "manro"

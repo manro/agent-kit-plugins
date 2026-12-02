@@ -1,16 +1,5 @@
 import type { Linter } from "eslint";
 
-import { INDENT_WIDTH_CHARS, LINE_WIDTH_CHARS } from "./lint-shared.tpl.ts";
-
-export const SHARED_MAX_LEN_OPTIONS = {
-  code: LINE_WIDTH_CHARS,
-  tabWidth: INDENT_WIDTH_CHARS,
-  ignoreUrls: true,
-  ignoreStrings: true,
-  ignoreTemplateLiterals: true,
-  ignoreRegExpLiterals: true
-};
-
 export const SHARED_RESTRICTED_SYNTAX_LIST = [
   {
     selector:
@@ -76,7 +65,6 @@ export const SHARED_RULES_MAP: Linter.RulesRecord = {
       argsIgnorePattern: "^_"
     }
   ],
-  "max-len": ["error", SHARED_MAX_LEN_OPTIONS],
   "no-restricted-syntax": ["error", ...SHARED_RESTRICTED_SYNTAX_LIST]
 };
 
