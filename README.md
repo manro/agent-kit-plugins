@@ -2,12 +2,12 @@
 
 Skills for Claude Code, Codex, and Cursor, published as the `agent-kit` plugin marketplace. Each
 plugin serves one kind of repository, so a repository enables only the skills that apply to it. This
-page describes release `v0.39.0`.
+page describes release `v0.41.0`.
 
 | Plugin          | For                                                                | Skills |
 | --------------- | ------------------------------------------------------------------ | -----: |
 | `dev-workflow`  | Any repository                                                     |     11 |
-| `code-ts`       | TypeScript repositories, React and Electron apps included          |      9 |
+| `code-ts`       | TypeScript repositories, React and Electron apps included          |     12 |
 | `wiki`          | Repositories that keep a Markdown knowledge base                   |      6 |
 | `agents-infra`  | Repositories with agent rules in `AGENTS.md` and `.agents/skills/` |      2 |
 | `ci`            | Repositories whose workflows run on GitHub Actions                 |      2 |
@@ -25,7 +25,8 @@ separate source repository, so this repository takes no pull requests.
   when none is named, or a wider area when asked. It checks the systems that depend on the change
   and seven angles, runs a premortem, and checks its own fixes the same way; it reports only
   Blockers and Majors, each confirmed or not, with a fix tip that needs verification, drawing a
-  Blocker's failure beside its proposed fix, ready to post on GitHub.
+  Blocker's failure beside its proposed fix, ready to post on GitHub. It takes another review's most
+  severe findings as leads and reports those that hold.
 - `chat-model-suggest`: suggests a model tier and effort for the rest of a chat's work, per phase.
 - `chat-title`: names chats by group and kind, and renames them where the client allows.
 - `code-annotation`: keeps only the code comments that name the bug their absence invites.
@@ -46,19 +47,28 @@ separate source repository, so this repository takes no pull requests.
 
 - `code-standards`: classes with private state, names, constructors, layout, composition, typed
   events and errors; with a checker for names and constructor parameter types.
-- `code-architecture`: package boundaries, layers, composition roots, scripted pipelines, state, and
+- `code-architecture`: package boundaries, layers, composition roots, scripted pipelines, and
   validation.
+- `runtime-architecture`: message contracts between processes, one owner per shared state, state
+  saved between runs, cancellable work, and workers off the main thread.
 - `code-unit-tests-architecture`: `node:test` suites that mirror `src/`, typed fakes, temp folders.
 - `code-ops-commands`: commands that change live systems prove access and show their plan before
   they write, confirm by blast radius, and report what changed.
 - `code-simplifier`: refines recently changed code without changing what it does.
 - `code-linter`: runs the project's lint check after edits, with scoped auto-fixes.
-- `lint-config-apply`: writes the shared ESLint and Prettier rules into a repository's own configs
-  as one generated region, and merges later updates with local edits.
-- `react-architecture`: components that only render, effects in named hooks, feature folders, and
-  state read through selectors, on the repository's own state and styling libraries.
+- `lint-config-apply`: writes the shared ESLint, Prettier, and `.editorconfig` rules into the config
+  each tool loads as one generated region, with `.editorconfig` the one source of line width and
+  indentation, and merges later updates with local edits.
+- `react-architecture`: components that only render, effects in named hooks, state read through
+  selectors and named requests, a layout per app kind, routing, and error handling, on the
+  repository's own state and styling libraries.
+- `build-architecture`: webpack or Vite builds for browser, server, and server-rendered apps: one
+  graph per runtime, layered configs, private source maps, streaming and hydration, a first-paint
+  shell, hashed assets, and release detection.
 - `electron-architecture`: a program per process, sandboxed windows on a privileged scheme, a typed
-  preload bridge, fuses, signing and notarizing, updates from a feed, and the release workflow.
+  preload bridge, and fuses.
+- `electron-release`: packaging, signing and notarizing, updates from a feed, release channels, and
+  the release workflow.
 
 `wiki`:
 
@@ -75,8 +85,9 @@ separate source repository, so this repository takes no pull requests.
 `agents-infra`:
 
 - `agents-infra-audit`: checks the agent docs' paths and links, skill frontmatter and names, MCP
-  templates, and line length, and prints the token budget and its change; a repository turns a check
-  off by name, or for some paths only.
+  templates, and line length, and prints the token budget and its change. Flags hold descriptions
+  and skill bodies under a limit, judge line width on changed lines only, and warn when the docs
+  every task loads pass a budget; a repository turns a check off by name, or for some paths only.
 - `claude-skill-links`: links each skill in `.agents/skills/` into `.claude/skills/`, except where
   git keeps the skill and would show its link in `git status`; its Claude Code hook syncs the links
   at startup.
@@ -127,7 +138,7 @@ codex plugin add system-design@agent-kit
 
 Cursor imports the plugins installed in Claude Code.
 
-To hold one version, use its tag, such as `v0.39.0`, in place of `release`.
+To hold one version, use its tag, such as `v0.41.0`, in place of `release`.
 
 A repository that enables plugins for everyone who opens it registers the marketplace in its
 `.claude/settings.json` and lists the plugins it needs:
