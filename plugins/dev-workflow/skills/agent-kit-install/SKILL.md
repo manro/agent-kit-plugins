@@ -2,8 +2,9 @@
 name: agent-kit-install
 description: >-
   Turns on auto-update for agent-kit's marketplace in Claude Code and updates its installed plugins
-  now, or installs all of them; in Codex, refreshes the marketplace. Use when asked to update or
-  install agent-kit, keep it updated, or when its skills look older than its latest release.
+  now, or installs all of them; in Codex, refreshes the marketplace and its plugins' roles. Use when
+  asked to update or install agent-kit, keep it updated, or when its skills look older than its
+  release.
 ---
 
 # Agent Kit install
@@ -18,7 +19,7 @@ its own until auto-update is on.
 ## Run
 
 Run from the project root, with Node 22 or later, only on the user's request: it changes the user's
-settings and installed plugins in Claude Code and Codex.
+settings and installed plugins in Claude Code and Codex, and Codex's sub-agent roles.
 
 ```bash
 node <this skill's folder>/scripts/dist/agent-kit-install.run.mjs
@@ -66,9 +67,14 @@ own updates off.
    snapshot (`codex plugin list` shows the path), so the next Codex session loads the new versions.
 2. With `--all`, adds each plugin of the marketplace Codex has not installed:
    `codex plugin add <id>`.
-3. Prints each plugin's version before and after, and each one it added, after `codex:`.
+3. Copies the roles each installed plugin carries in its `codex-agents/` folder into
+   `~/.codex/agents/`, or `$CODEX_HOME/agents/`, where Codex loads sub-agent roles: a Codex plugin
+   cannot ship them. A role missing there is added and a different one is overwritten whole; any
+   other file there stays.
+4. Prints each plugin's version before and after, each one it added, and each role added, updated,
+   or current, after `codex:`.
 
-The script sets nothing in Codex's config; rerunning it pulls a later release.
+Beyond the roles it writes nothing in Codex's config; rerunning it pulls a later release.
 
 ## Flags
 
@@ -83,10 +89,11 @@ The script sets nothing in Codex's config; rerunning it pulls a later release.
 | ---- | ------------------------------------------------------------------------- |
 | 0    | Settings current and plugins updated, or `--check` found them current     |
 | 1    | Neither client, an unknown marketplace, bad settings, or a failed command |
-| 2    | `--check` found a setting to change, or with `--all` a plugin to install  |
+| 2    | `--check` found a setting or role to change, or with `--all` a plugin     |
 
 The run never passes `-y`: a marketplace that declares its own install command stops the update for
 the user to confirm in a terminal. One more plugin installs with
 `claude plugin install <plugin>@agent-kit`, or `codex plugin add <plugin>@agent-kit`.
-`--check --all` reads the plugins to install from the local copy of the marketplace in each client,
-so a plugin the next release adds shows only in the real run.
+`--check --all` reads the plugins to install, and `--check` Codex's roles, from the local copy of
+the marketplace in each client, so a plugin or role the next release adds shows only in the real
+run.

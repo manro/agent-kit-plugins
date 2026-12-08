@@ -5,6 +5,7 @@ description: >-
   through the systems that depend on it; reports only critical issues, blockers first, with fix tips
   it has checked, for GitHub. Use for an architecture or design review, or a decision hard to
   reverse.
+argument-hint: "[standard|deep] [PR, branch, or plan]"
 ---
 
 # Architecture Review
@@ -17,12 +18,14 @@ constraints. Judge a change by what it does to every system that depends on it, 
 alone, through the passes under Method.
 
 Report only critical pitfalls, issues, or mistakes. Ground each in the design or the implementation
-and state the concrete conditions under which it fails; when the code can run, probe it on the
-reviewed commit rather than argue from reading, in a temporary worktree at that SHA, never in the
-user's checkout. Read a diff through GitHub or `git show`. Do not report minor details, style, or
-hypothetical future needs. When missing information prevents a conclusion, state the uncertainty
-rather than inventing a finding. Review only; change nothing unless the user asks for
-implementation.
+and state the concrete conditions under which it fails. When a safe probe can settle a candidate's
+trigger, severity, or confidence, run it on the reviewed commit rather than argue from reading, in a
+temporary worktree at that SHA, never in the user's checkout; when the code or plan settles it, cite
+that. Read a diff through GitHub or `git show`: source, contracts, and configuration first, and
+lockfiles, generated, or vendored files only where they change what ships or how it runs. Do not
+report minor details, style, or hypothetical future needs. When missing information prevents a
+conclusion, state the uncertainty rather than inventing a finding. Review only; change nothing
+unless the user asks for implementation.
 
 ## Scope
 
@@ -39,13 +42,30 @@ implementation.
 - **No target named**: review the current change: the branch's open pull request, else the branch
   against its base with any uncommitted work, else the uncommitted diff. With no change to find, ask
   what to review.
+- **A re-review after new pushes**: when the head reviewed before is an ancestor of the new one and
+  the base has not moved, review the new commits and the paths they reach, and recheck each earlier
+  finding, and what Fine said holds where the new commits reach it, at the new head. Otherwise
+  review the new head against its base.
 - **A wider reach**: a whole feature, domain, cross-app flow, infrastructure, or the whole
-  repository, flaws already there included, only when the user asks for that reach. A plan is
-  reviewed for the decisions it makes.
+  repository, flaws already there included, only when the user asks for that reach.
+- **A plan**: review the decisions it makes and the ones it leaves open, best as a draft before it
+  is approved, against the code it will change. A choice left open is a finding only when the code
+  shows that a plausible pick causes a Major harm.
 
 ## Method
 
-Four passes come before the response, and only what survives the last is reported.
+Four passes come before the response, and only what survives the last is reported. Their depth is
+set first.
+
+**Depth.** Pin the base and head, then read the changed paths, the diff stats, and the declarations
+the change touches. Review at `deep` when the change alters a contract that something outside its
+part uses, its defaults and ordering included; changes a trust boundary, a migration, or a stored
+format; needs parts that deploy or run apart to be judged together; opens three or more separate
+paths to a Major harm; or makes a decision hard to reverse. Otherwise review at `standard`. Size by
+what the change touches, not by its length: a wide rename stays standard, a changed retry rule goes
+deep. A plan is sized by its decisions and its rollout. A `standard` or `deep` argument sets the
+depth; a boundary this first read cannot settle means deep. Check the depth again once pass 1 has
+mapped the dependents. Fine names the depth and why.
 
 1. **Map the dependents.** List every contract the change alters or newly relies on: an API, event,
    message, schema, table, stored file, config key, flag, queue, cache key, permission, or shared
@@ -56,7 +76,9 @@ Four passes come before the response, and only what survives the last is reporte
    dependent the reviewer cannot read is never assumed safe. On a contract the change breaks, its
    severity follows what fails if it rejects the change: a pinned payment gateway is a Blocker, an
    optional demo dashboard is not reported. It stays unconfirmed, and its Fix Tip names the check
-   that settles it.
+   that settles it. For a plan, map them from the code and configuration it will change, at the
+   commit it builds on, never from the plan's account of them; where plan mode bars a worktree, read
+   the checkout in place, sub-agents included.
 2. **Sweep the angles.** Ask, from each angle, what fails and for whom:
    - **Contracts**: shape, version, and compatibility at each dependent from pass 1.
    - **Data**: integrity, migrations and backfills, ordering, duplicates, loss.
@@ -70,20 +92,40 @@ Four passes come before the response, and only what survives the last is reporte
    An installed design skill whose area the change touches, such as `queue-worker-autoscaling` for
    queued work, is one more angle: load it and check the change against its rules.
 
-   Sweep one angle at a time. Skip an angle only when nothing its line names is in the change or at
-   a dependent; Fine says what was looked for. Each other angle is a step of its own: reread, from
-   the files, the code its question reaches, never from memory of pass 1, and note what it found
-   before the next. An angle that finds nothing critical yields no finding.
+   Skip an angle only when nothing its line names is in the change or at a dependent; Fine says what
+   was looked for. At `standard`, read each changed path and its dependents once and ask every angle
+   of it together. At `deep`, take one angle at a time: reread, from the files, the code its
+   question reaches, never from memory of pass 1, reusing a read only where the question reaches the
+   same code, and note what the angle found before the next. An angle that finds nothing critical
+   yields no finding.
 
-   When the change spans two or more parts that deploy or run apart (services, processes, jobs,
-   pipelines, infrastructure) and the client runs sub-agents, give each angle not skipped its own
-   sub-agent, on this review's model, all at once. Its brief quotes the bar under Scope, the
-   severity definitions, and its angle's line, or names its design skill to load; it gives the
-   commit and its base, the dependents from pass 1, and the rules on probing and changing nothing,
-   and never the reviewer's suspicions or the leads below, which stay with the reviewer. It returns
-   only what it judges at the bar, each with its trigger, effect, evidence, and the guard it looked
-   for, then what it could not read. These sub-agents take the place of the steps above, and every
-   candidate goes through pass 4 here before it counts; the reviewer rereads the code behind each
+   At `deep`, where the client runs sub-agents, hand a group of angles to one only when the group
+   can settle its questions from code of its own; angles that share one trace stay here, and so does
+   a group whose evidence a sub-agent cannot read. Group Contracts with Lock-in, Data with Failure,
+   and Load with Operations; Security is a group alone; a design skill joins the group that reads
+   its code. Most deep reviews start none to two, never more than four, all at once. Each starts
+   with a fresh context: on Claude Code the `dev-workflow:architect-angle` role, which runs `sonnet`
+   at high effort with read-only tools; in Codex a sub-agent with no forked history, its model and
+   effort set on the spawn: the model picker's default coding model at high effort. When the spawn
+   tool lists an `architect-angle` role, which `agent-kit-install` adds to Codex without apps,
+   plugins, or the skills list, spawn with `agent_type: "architect-angle"`; when it lists none, say
+   in Fine that running `agent-kit-install` adds it. Codex cannot take a sub-agent's write tools
+   away, so its brief says to change nothing, and the reviewer compares `git status --porcelain` in
+   the checkout and the worktree from before the start with after the return: a sub-agent that
+   changed a file has its result dropped, and the change is shown to the user, never undone by the
+   review. A group that checks authorization, tenant isolation, a migration, a stored format, a
+   contract hard to reverse, or a recovery path that can lose data stays here or runs on the
+   strongest model: `opus` on Claude Code, set on the call, and the strongest reasoning model at
+   xhigh in Codex.
+
+   Each sub-agent's brief quotes the bar under Scope, the severity definitions, its angles' lines,
+   and the repository rules that bear on them, or gives the path of its design skill's `SKILL.md` to
+   read; it gives the base and head, the dependents from pass 1, and a temporary worktree at the
+   head to read from. Never the reviewer's suspicions or the leads below, which stay with the
+   reviewer. It returns only what it judges at the bar, each with its trigger, effect, evidence, and
+   the guard it looked for, then what held and what it could not read. A group handed out takes the
+   place of its angle steps above. The reviewer traces the paths that join the groups, and every
+   candidate goes through pass 4 here before it counts, the reviewer rereading the code behind each
    finding it keeps.
 
    Another review of the change gives leads, not findings: a code review's results in the chat, such
@@ -111,9 +153,9 @@ Four passes come before the response, and only what survives the last is reporte
    finding. Then review each Fix Tip as a change of its own, through passes 1 and 2: a fix that
    breaks a dependent, loses data, or needs a migration it does not name is replaced by one that
    does not, or its Fix Tip names that cost. Last, a finding is reported only when it answers three
-   questions: what changed against the base, under which supported conditions it fails, and what
-   makes the harm Major or a Blocker. Set its severity and its confidence apart, each by its
-   definition under Response.
+   questions: what the change brings in against its base, or the plan against the current system,
+   under which supported conditions it fails, and what makes the harm Major or a Blocker. Set its
+   severity and its confidence apart, each by its definition under Response.
 
 ## Response
 
@@ -149,8 +191,9 @@ each Blocker its flowchart, and nothing else is drawn unless a step below calls 
    Each holds **What** (the issue, one sentence), **Effect** (what fails, for whom, and under which
    load, input, or order of events, against the base branch for a change, or the current system or
    the stated requirements for a plan), and **Fix Tip (Need Verification)** (the smallest correction
-   the reviewer expects to remove the failure, never a redesign where less will do; the label says
-   no one has proven it yet, so the author checks it before relying on it). End with a
+   the reviewer expects to remove the failure, never a redesign where less will do, or, where a plan
+   leaves the choice open, the options the evidence supports and what each costs; the label says no
+   one has proven it yet, so the author checks it before relying on it). End with a
    `> **For agents:**` note holding the evidence: `file:line` links, symbols, the probe and its
    output, and commands. A person can skip it.
 
@@ -164,12 +207,12 @@ each Blocker its flowchart, and nothing else is drawn unless a step below calls 
    numbered, in place of one flowchart each, and split it when a single failure path gets hard to
    trace. Draw only components that exist, or that a plan names, labelled `Proposed`.
 
-4. **Fine**, for the chat only: a few lines on what was checked and holds (the dependents and angles
-   covered, and each angle skipped with what was looked for), suspicions ruled out with the guard
-   that rules each out, and flaws outside the change's scope with why, so the reader knows the
-   review's reach. Each line names what it rests on, such as a file, a search, or a probe; something
-   noticed that the review cannot reach says so, and why, and angles that found nothing share one
-   line. It is never posted.
+4. **Fine**, for the chat only: a few lines on the depth and why, what was checked and holds (the
+   dependents and angles covered, and each angle skipped with what was looked for), suspicions ruled
+   out with the guard that rules each out, and flaws outside the change's scope with why, so the
+   reader knows the review's reach. Each line names what it rests on, such as a file, a search, or a
+   probe; something noticed that the review cannot reach says so, and why, and angles that found
+   nothing share one line. It is never posted.
 
 Posted on GitHub, when the user asks:
 
@@ -218,10 +261,11 @@ In the chat only, never posted:
 ```markdown
 ### Fine
 
-The migration ran forward and back at `abc1234`. The `order.created` event keeps its shape for the
-two consumers `gh search code` found. Security was skipped: the PR adds no route, permission,
-secret, or outside input. The retry loop in `billing/` predates this PR, and no path the PR adds
-reaches it. Not checked: the mail service's own rate limit.
+Deep: checkout now calls the mail service, which deploys apart. The migration ran forward and back
+at `abc1234`. The `order.created` event keeps its shape for the two consumers `gh search code`
+found. Security was skipped: the PR adds no route, permission, secret, or outside input. The retry
+loop in `billing/` predates this PR, and no path the PR adds reaches it. Not checked: the mail
+service's own rate limit.
 ```
 
 ## Where it goes
@@ -241,3 +285,6 @@ plan or the repository is answered in the chat or saved where the user asks:
 - **Posting is the user's call**: post only when asked, from a temporary file outside the reviewed
   repository: `gh pr comment <PR URL> --body-file <file>`. Never approve, request changes, or
   resolve threads unless asked.
+- **A plan takes the fixes the user accepts**: write them into it with the choices still open and
+  the check each Fix Tip names, in the plan file in Claude Code, or as the whole revised plan in the
+  chat in Codex plan mode, which edits no file.
