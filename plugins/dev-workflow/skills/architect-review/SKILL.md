@@ -68,10 +68,23 @@ Four passes come before the response, and only what survives the last is reporte
      vendor.
 
    An installed design skill whose area the change touches, such as `queue-worker-autoscaling` for
-   queued work, is one more angle: load it and check the change against its rules. An angle that
-   finds nothing critical yields no finding. When the change is too large to hold at once and the
-   client runs sub-agents, give each a group of angles with the diff and the dependents, and verify
-   every finding one returns before reporting it.
+   queued work, is one more angle: load it and check the change against its rules.
+
+   Sweep one angle at a time. Skip an angle only when nothing its line names is in the change or at
+   a dependent; Fine says what was looked for. Each other angle is a step of its own: reread, from
+   the files, the code its question reaches, never from memory of pass 1, and note what it found
+   before the next. An angle that finds nothing critical yields no finding.
+
+   When the change spans two or more parts that deploy or run apart (services, processes, jobs,
+   pipelines, infrastructure) and the client runs sub-agents, give each angle not skipped its own
+   sub-agent, on this review's model, all at once. Its brief quotes the bar under Scope, the
+   severity definitions, and its angle's line, or names its design skill to load; it gives the
+   commit and its base, the dependents from pass 1, and the rules on probing and changing nothing,
+   and never the reviewer's suspicions or the leads below, which stay with the reviewer. It returns
+   only what it judges at the bar, each with its trigger, effect, evidence, and the guard it looked
+   for, then what it could not read. These sub-agents take the place of the steps above, and every
+   candidate goes through pass 4 here before it counts; the reviewer rereads the code behind each
+   finding it keeps.
 
    Another review of the change gives leads, not findings: a code review's results in the chat, such
    as Claude Code's `code-review` or Codex's `/review` and `codex review`, and the comments people
@@ -80,18 +93,27 @@ Four passes come before the response, and only what survives the last is reporte
    findings, whatever its scale calls them, and check each through pass 4 like one of this review's
    own; one that holds and clears the bar under Scope is reported, its note for agents naming the
    source and linking the comment when there is one. A lead from an older commit is checked again at
-   the reviewed one. Never start another review to get leads.
+   the reviewed one. Never start another review skill or tool to get leads.
 
 3. **Run a premortem.** Picture the change a week after it ships, with an incident traced to it, and
-   name the likeliest cause. A cause not yet among the findings goes back through pass 2.
-4. **Challenge every finding and every fix.** Look for the guard, test, or setting that already
-   prevents each finding; a finding something prevents moves to Fine as a suspicion ruled out. Then
-   review each Fix Tip as a change of its own, through passes 1 and 2: a fix that breaks a
-   dependent, loses data, or needs a migration it does not name is replaced by one that does not, or
-   its Fix Tip names that cost. Last, a finding is reported only when it answers three questions:
-   what changed against the base, under which supported conditions it fails, and what makes the harm
-   Major or a Blocker. Set its severity and its confidence apart, each by its definition under
-   Response.
+   name the likeliest cause. A cause not yet among the findings goes back through its angle in
+   pass 2.
+4. **Challenge every finding, every fix, and everything set aside.** Look for the guard, test, or
+   setting that already prevents each finding; a finding something prevents moves to Fine as a
+   suspicion ruled out. Then hold each item bound for Fine, and each candidate dropped, to the rule
+   that let it go: a suspicion ruled out names the guard that prevents it; a flaw left out of scope
+   is one the change neither adds nor makes reachable, more frequent, harder to undo, or worse when
+   it hits; a harm left unreported falls short of Major in itself, whatever its odds, and even when
+   the author chose it on purpose. Not checked is no way out: a candidate the review can read or
+   probe is checked first, and only what it cannot reach, such as a machine or an account it lacks
+   or a download no one approved, stays unchecked; one whose trigger is credible and whose harm
+   clears the bar is reported unconfirmed. One that fails its rule goes back through this pass as a
+   finding. Then review each Fix Tip as a change of its own, through passes 1 and 2: a fix that
+   breaks a dependent, loses data, or needs a migration it does not name is replaced by one that
+   does not, or its Fix Tip names that cost. Last, a finding is reported only when it answers three
+   questions: what changed against the base, under which supported conditions it fails, and what
+   makes the harm Major or a Blocker. Set its severity and its confidence apart, each by its
+   definition under Response.
 
 ## Response
 
@@ -111,7 +133,9 @@ each Blocker its flowchart, and nothing else is drawn unless a step below calls 
    findings read faster from the verdict.
 3. **Findings**, most severe first, each under
    `### <n>. <Severity>, <confidence>: <the issue in a few words>`. Severity says what the harm
-   demands and confidence what the evidence shows; neither sets the other.
+   demands and confidence what the evidence shows; neither sets the other. Severity is the harm
+   should it happen: how likely it is, or that no one has hit it yet, belongs to confidence, and a
+   finding that joins two harms takes the worse one.
    - **Blocker**: settle it before the merge or the rollout. It breaks a supported workflow, loses
      or corrupts data, takes a service down at expected load, opens a security hole, or locks in a
      cost that is hard to undo once something builds on it.
@@ -140,9 +164,12 @@ each Blocker its flowchart, and nothing else is drawn unless a step below calls 
    numbered, in place of one flowchart each, and split it when a single failure path gets hard to
    trace. Draw only components that exist, or that a plan names, labelled `Proposed`.
 
-4. **Fine**, for the chat only: a line or two on what was checked and holds (the dependents and
-   angles covered), suspicions ruled out, and flaws found outside the change's scope, so the reader
-   knows the review's reach. It is never posted.
+4. **Fine**, for the chat only: a few lines on what was checked and holds (the dependents and angles
+   covered, and each angle skipped with what was looked for), suspicions ruled out with the guard
+   that rules each out, and flaws outside the change's scope with why, so the reader knows the
+   review's reach. Each line names what it rests on, such as a file, a search, or a probe; something
+   noticed that the review cannot reach says so, and why, and angles that found nothing share one
+   line. It is never posted.
 
 Posted on GitHub, when the user asks:
 
@@ -191,9 +218,10 @@ In the chat only, never posted:
 ```markdown
 ### Fine
 
-The new endpoints keep the existing service boundaries; the migrations run forward and back. The
-`order.created` event keeps its shape for the two consumers `gh search code` found. The retry loop
-in `billing/` predates this PR and is outside its scope.
+The migration ran forward and back at `abc1234`. The `order.created` event keeps its shape for the
+two consumers `gh search code` found. Security was skipped: the PR adds no route, permission,
+secret, or outside input. The retry loop in `billing/` predates this PR, and no path the PR adds
+reaches it. Not checked: the mail service's own rate limit.
 ```
 
 ## Where it goes

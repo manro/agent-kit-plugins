@@ -5,7 +5,7 @@ import { CLI } from "#cli/index.ts";
 
 test("every plain style returns every byte of its input", () => {
   for (const style of Object.values(CLI.cliStyle.PLAIN_STYLE)) {
-    for (const text of ["", "  token  ", "line\nnext\r\n", "\u001b[31mred\u001b[0m", "żółć"]) {
+    for (const text of ["", "  token  ", "line\nnext\r\n", "\u001b[31mred\u001b[0m", "OK ✓"]) {
       assert.equal(style(text), text);
     }
   }
