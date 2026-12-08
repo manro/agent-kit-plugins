@@ -2,7 +2,7 @@
 
 Skills for Claude Code, Codex, and Cursor, published as the `agent-kit` plugin marketplace. Each
 plugin serves one kind of repository, so a repository enables only the skills that apply to it. This
-page describes release `v0.42.0`.
+page describes release `v0.43.0`.
 
 | Plugin          | For                                                                | Skills |
 | --------------- | ------------------------------------------------------------------ | -----: |
@@ -22,12 +22,15 @@ separate source repository, so this repository takes no pull requests.
 `dev-workflow`:
 
 - `architect-review`: reviews what a pull request, branch, or plan brings in, the current change
-  when none is named, or a wider area when asked. It checks the systems that depend on the change
-  and seven angles, one at a time and, when the change spans parts that run apart, each in its own
-  sub-agent; runs a premortem; and checks its own fixes and everything it sets aside the same way;
-  it reports only Blockers and Majors, each confirmed or not, with a fix tip that needs
-  verification, drawing a Blocker's failure beside its proposed fix, ready to post on GitHub. It
-  takes another review's most severe findings as leads and reports those that hold.
+  when none is named, or a wider area when asked. It sizes the change first: `standard` sweeps the
+  systems that depend on it and seven angles in one read, and `deep`, for a shared contract, a trust
+  boundary, stored data, or parts that deploy apart, takes one angle at a time, with up to four
+  read-only `architect-angle` sub-agents; `deep` or `standard` after its name sets the depth. It
+  runs a premortem, checks its own fixes and everything it sets aside the same way, and checks a
+  plan against the code it will change; it reports only Blockers and Majors, each confirmed or not,
+  with a fix tip that needs verification, drawing a Blocker's failure beside its proposed fix, ready
+  to post on GitHub. It takes another review's most severe findings as leads and reports those that
+  hold.
 - `chat-model-suggest`: suggests a model tier and effort for the rest of a chat's work, per phase.
 - `chat-title`: names chats by group and kind, and renames them where the client allows.
 - `code-annotation`: keeps only the code comments that name the bug their absence invites.
@@ -37,8 +40,9 @@ separate source repository, so this repository takes no pull requests.
 - `visual-explain`: explains a design, flow, or trend in few words, and draws a Mermaid diagram or
   chart only when the reader must hold three or more connected parts, or a failure beside its fix.
 - `agent-kit-install`: turns on auto-update for this marketplace in Claude Code and updates the
-  installed plugins now, and refreshes the marketplace in Codex, in one run; `--all` also installs
-  the plugins either client is missing.
+  installed plugins now, and refreshes the marketplace in Codex and copies its plugins' sub-agent
+  roles into `~/.codex/agents/`, in one run; `--all` also installs the plugins either client is
+  missing.
 - `ponytail`: pushes toward the simplest solution that works. From
   [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail), MIT.
 - `stop-slop`: strips AI writing tells from prose. From
@@ -139,7 +143,7 @@ codex plugin add system-design@agent-kit
 
 Cursor imports the plugins installed in Claude Code.
 
-To hold one version, use its tag, such as `v0.42.0`, in place of `release`.
+To hold one version, use its tag, such as `v0.43.0`, in place of `release`.
 
 A repository that enables plugins for everyone who opens it registers the marketplace in its
 `.claude/settings.json` and lists the plugins it needs:
@@ -173,10 +177,11 @@ and the conventions the clients share, and ask when neither answers.
 Claude Code auto-updates only Anthropic's marketplaces unless told otherwise, and `/reload-plugins`
 loads only what is already on disk. Ask for `agent-kit-install` once: it sets `autoUpdate` on this
 marketplace in the user settings, updates the installed plugins now, and refreshes the marketplace
-in Codex too; with `--all` it also installs the plugins either client is missing. Later releases
-then arrive during a session and load at the next launch or on `/reload-plugins`. A Claude desktop
-app session may run with `DISABLE_AUTOUPDATER` set, which skips that pass; the skill's
-`--force-plugin-updates` keeps plugin updates on there.
+in Codex too, copying the sub-agent roles a Codex plugin cannot ship into `~/.codex/agents/`; with
+`--all` it also installs the plugins either client is missing. Later releases then arrive during a
+session and load at the next launch or on `/reload-plugins`. A Claude desktop app session may run
+with `DISABLE_AUTOUPDATER` set, which skips that pass; the skill's `--force-plugin-updates` keeps
+plugin updates on there.
 
 By hand, in Claude Code:
 
